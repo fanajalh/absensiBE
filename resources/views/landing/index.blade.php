@@ -82,8 +82,15 @@
                         </span>
                     </span>
                 </h1>
-                <div class="mt-6">
-                    <a href="#alur" class="inline-flex items-center gap-2.5 border border-white/45 hover:bg-white hover:text-ink-950 text-white px-5 py-2 rounded-full text-xs font-semibold transition">
+                <div class="mt-6 flex flex-wrap items-center gap-3">
+                    <a href="{{ $apkUrl }}" download class="inline-flex items-center gap-2.5 bg-white hover:bg-brand-50 text-ink-950 px-5 py-2.5 rounded-full text-xs font-bold shadow-lg transition">
+                        <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                        <span>Download APK Android</span>
+                        @if(!empty($apkMeta['version']))
+                            <span class="px-2 py-0.5 rounded-full bg-brand-100 text-brand-700 text-[10px] font-extrabold">v{{ $apkMeta['version'] }}</span>
+                        @endif
+                    </a>
+                    <a href="#alur" class="inline-flex items-center gap-2.5 border border-white/45 hover:bg-white hover:text-ink-950 text-white px-5 py-2.5 rounded-full text-xs font-semibold transition">
                         <span>Gabung Program PKL</span>
                         <span>→</span>
                     </a>
@@ -124,13 +131,24 @@
                      class="w-28 sm:w-36 h-24 sm:h-28 rounded-2xl object-cover shrink-0">
                 <div class="min-w-0 pr-6">
                     <h3 class="text-base font-extrabold text-ink-950 gs-display">Absensi PKL Mobile</h3>
-                    <p class="text-xs text-ink-500 mt-1 line-clamp-2">Validasi lokasi GPS radius kantor & foto kamera langsung dari aplikasi Flutter.</p>
-                    <a href="#produk" class="mt-3 inline-flex items-center px-3.5 py-1 rounded-full border border-slate-200 hover:border-brand-500 text-[11px] font-semibold text-ink-700 transition">
-                        Lihat Detail
-                    </a>
+                    <p class="text-xs text-ink-500 mt-1 line-clamp-2">
+                        Validasi lokasi GPS radius kantor & foto kamera langsung dari aplikasi Android.
+                        @if(!empty($apkMeta['version']) && !empty($apkMeta['apk_size_mb']))
+                            <span class="font-semibold text-brand-700">v{{ $apkMeta['version'] }} ({{ $apkMeta['apk_size_mb'] }} MB)</span>
+                        @endif
+                    </p>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <a href="{{ $apkUrl }}" download class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                            <span>Download APK</span>
+                        </a>
+                        <a href="#produk" class="inline-flex items-center px-3 py-1.5 rounded-full border border-slate-200 hover:border-brand-500 text-[11px] font-semibold text-ink-700 transition">
+                            Detail
+                        </a>
+                    </div>
                 </div>
                 <div class="absolute top-3.5 right-3.5">
-                    <x-ui.icon-arrow variant="brand" href="#produk" />
+                    <x-ui.icon-arrow variant="brand" :href="$apkUrl" />
                 </div>
             </div>
 
@@ -391,11 +409,12 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         @php
+            $apkSub = 'GPS & Kamera Android' . (!empty($apkMeta['version']) ? ' · v' . $apkMeta['version'] : '');
             $products = [
-                ['tag' => 'MOBILE', 'title' => 'Absensi PKL Flutter', 'sub' => 'GPS & Kamera Android', 'active' => true, 'img' => 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=600&q=80'],
-                ['tag' => 'WEB', 'title' => 'Admin Command Center', 'sub' => 'Dashboard Laravel 13', 'active' => false, 'img' => 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80'],
-                ['tag' => 'API', 'title' => 'Griyasoft Sanctum API', 'sub' => 'REST API v1 Geofencing', 'active' => false, 'img' => 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80'],
-                ['tag' => 'REPORT', 'title' => 'Rekap & Export Otomatis', 'sub' => 'Cetak PDF & Excel CSV', 'active' => false, 'img' => 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=600&q=80'],
+                ['tag' => 'APK', 'title' => 'Absensi PKL Flutter', 'sub' => $apkSub, 'active' => true, 'href' => $apkUrl, 'download' => true, 'img' => 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=600&q=80'],
+                ['tag' => 'WEB', 'title' => 'Admin Command Center', 'sub' => 'Dashboard Laravel 13', 'active' => false, 'href' => route('login'), 'download' => false, 'img' => 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80'],
+                ['tag' => 'API', 'title' => 'Griyasoft Sanctum API', 'sub' => 'REST API v1 Geofencing', 'active' => false, 'href' => route('login'), 'download' => false, 'img' => 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80'],
+                ['tag' => 'REPORT', 'title' => 'Rekap & Export Otomatis', 'sub' => 'Cetak PDF & Excel CSV', 'active' => false, 'href' => route('login'), 'download' => false, 'img' => 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=600&q=80'],
             ];
         @endphp
         @foreach ($products as $prod)
@@ -406,12 +425,19 @@
                     </span>
                     <img src="{{ $prod['img'] }}" alt="{{ $prod['title'] }}" class="w-full h-full object-cover rounded-2xl group-hover:scale-105 transition duration-500">
                     <div class="absolute bottom-3 right-3">
-                        <x-ui.icon-arrow :variant="$prod['active'] ? 'brand' : 'light'" :href="route('login')" />
+                        <x-ui.icon-arrow :variant="$prod['active'] ? 'brand' : 'light'" :href="$prod['href']" />
                     </div>
                 </div>
-                <div class="mt-3">
-                    <h3 class="text-sm font-bold text-ink-950">{{ $prod['title'] }}</h3>
-                    <p class="text-xs text-ink-500">{{ $prod['sub'] }}</p>
+                <div class="mt-3 flex items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-ink-950">{{ $prod['title'] }}</h3>
+                        <p class="text-xs text-ink-500">{{ $prod['sub'] }}</p>
+                    </div>
+                    @if($prod['download'])
+                        <a href="{{ $prod['href'] }}" download class="shrink-0 px-3 py-1 rounded-full bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white text-[11px] font-bold transition">
+                            Download
+                        </a>
+                    @endif
                 </div>
             </div>
         @endforeach
@@ -515,6 +541,7 @@
                 <div>
                     <h4 class="font-bold text-white mb-3">Produk Utama</h4>
                     <ul class="space-y-2 text-slate-400">
+                        <li><a href="{{ $apkUrl }}" download class="text-brand-400 hover:text-white font-semibold transition">Download APK Android</a></li>
                         <li><a href="#produk" class="hover:text-white transition">Absensi PKL Flutter</a></li>
                         <li><a href="#produk" class="hover:text-white transition">Griyasoft System V2</a></li>
                         <li><a href="#produk" class="hover:text-white transition">Sanctum Attendance API</a></li>

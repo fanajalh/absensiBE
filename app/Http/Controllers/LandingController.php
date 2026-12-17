@@ -6,10 +6,14 @@ use App\Models\Attendance;
 use App\Models\Mentor;
 use App\Models\School;
 use App\Models\Student;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\View\View;
 
 class LandingController extends Controller
 {
+    private const APK_REPO = 'fanajalh/absensimobile';
+
     public function index(): View
     {
         $stats = [
@@ -24,6 +28,23 @@ class LandingController extends Controller
             'projects' => 12,
         ];
 
-        return view('landing.index', compact('stats'));
+        $apkUrl = 'https://github.com/' . self::APK_REPO . '/releases/latest/download/griyasoft-pkl.apk';
+        $apkMeta = Cache::remember('griyasoft_apk_meta', now()->addMinutes(10), function () {
+            try {
+                $res = Http::timeout(2)
+                    ->acceptJson()
+                    ->get('https://github.com/' . self::APK_REPO . '/releases/latest/download/version.json');
+
+                if ($res->successful() && is_array($res->json())) {
+                    return $res->json();
+                }
+            } catch (\Throwable) {
+                // Fallback gracefully when GitHub is unreachable
+            }
+
+            return null;
+        });
+
+        return view('landing.index', compact('stats', 'apkUrl', 'apkMeta'));
     }
 }
