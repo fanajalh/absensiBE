@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Article;
+use App\Models\ContactMessage;
+use App\Models\Gallery;
+use App\Models\Product;
+use App\Models\Testimonial;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class CmsController extends Controller
+{
+    public function articles(): View
+    {
+        $articles = Article::query()->latest()->paginate(15);
+
+        return view('admin.cms.articles', compact('articles'));
+    }
+
+    public function storeArticle(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:50'],
+            'excerpt' => ['nullable', 'string', 'max:500'],
+            'content' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'max:4096'],
+        ]);
+
+        $imagePath = $request->hasFile('image')
+            ? $request->file('image')->store('articles', 'public')
+            : null;
+
+        Article::query()->create([
+            'title' => $validated['title'],
+            'slug' => Str::slug($validated['title']).'-'.Str::lower(Str::random(4)),
+            'category' => $validated['category'],
+            'excerpt' => $validated['excerpt'] ?? null,
+            'content' => $validated['content'] ?? null,
+            'image' => $imagePath,
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+
+        return back()->with('success', 'Berita berhasil dipublikasikan.');
+    }
+
+    public function destroyArticle(Article $article): RedirectResponse
+    {
+        $article->delete();
+
+        return back()->with('success', 'Berita berhasil dihapus.');
+    }
+
+    public function products(): View
+    {
+        $products = Product::query()->latest()->paginate(15);
+
+        return view('admin.cms.products', compact('products'));
+    }
+
+    public function storeProduct(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:50'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'price' => ['nullable', 'integer', 'min:0'],
+            'image' => ['nullable', 'image', 'max:4096'],
+        ]);
+
+        $imagePath = $request->hasFile('image')
+            ? $request->file('image')->store('products', 'public')
+            : null;
+
+        Product::query()->create([
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'description' => $validated['description'] ?? null,
+            'price' => $validated['price'] ?? 0,
+            'image' => $imagePath,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'Produk berhasil ditambahkan.');
+    }
+
+    public function destroyProduct(Product $product): RedirectResponse
+    {
+        $product->delete();
+
+        return back()->with('success', 'Produk berhasil dihapus.');
+    }
+
+    public function messages(): View
+    {
+        $messages = ContactMessage::query()->latest()->paginate(20);
+
+        return view('admin.cms.messages', compact('messages'));
+    }
+
+    public function markMessageRead(ContactMessage $message): RedirectResponse
+    {
+        $message->update(['is_read' => true]);
+
+        return back()->with('success', 'Pesan ditandai sudah dibaca.');
+    }
+
+    public function destroyMessage(ContactMessage $message): RedirectResponse
+    {
+        $message->delete();
+
+        return back()->with('success', 'Pesan berhasil dihapus.');
+    }
+
+    public function galleries(): View
+    {
+        $galleries = Gallery::query()->latest()->paginate(16);
+
+        return view('admin.cms.galleries', compact('galleries'));
+    }
+
+    public function storeGallery(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:50'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'image' => ['nullable', 'image', 'max:4096'],
+        ]);
+
+        $imagePath = $request->hasFile('image')
+            ? $request->file('image')->store('galleries', 'public')
+            : null;
+
+        Gallery::query()->create([
+            'title' => $validated['title'],
+            'category' => $validated['category'],
+            'description' => $validated['description'] ?? null,
+            'image' => $imagePath,
+        ]);
+
+        return back()->with('success', 'Item galeri berhasil ditambahkan.');
+    }
+
+    public function destroyGallery(Gallery $gallery): RedirectResponse
+    {
+        $gallery->delete();
+
+        return back()->with('success', 'Item galeri berhasil dihapus.');
+    }
+
+    public function testimonials(): View
+    {
+        $testimonials = Testimonial::query()->latest()->paginate(15);
+
+        return view('admin.cms.testimonials', compact('testimonials'));
+    }
+
+    public function storeTestimonial(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'school' => ['nullable', 'string', 'max:120'],
+            'major' => ['nullable', 'string', 'max:120'],
+            'quote' => ['required', 'string', 'max:800'],
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+        ]);
+
+        Testimonial::query()->create($validated + ['is_featured' => true]);
+
+        return back()->with('success', 'Testimoni berhasil ditambahkan.');
+    }
+
+    public function destroyTestimonial(Testimonial $testimonial): RedirectResponse
+    {
+        $testimonial->delete();
+
+        return back()->with('success', 'Testimoni berhasil dihapus.');
+    }
+}

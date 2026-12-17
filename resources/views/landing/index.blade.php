@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Griyasoft — Membangun Talenta Masa Depan Digital</title>
+    <x-ui.head />
+    <style>
+        body { background-color: #FFFFFF; }
+        .ag-surface { background-color: #F2F6FC; }
+        .ag-hero-bg {
+            background:
+                linear-gradient(120deg, rgba(7, 23, 48, 0.88) 0%, rgba(13, 42, 88, 0.72) 52%, rgba(20, 68, 150, 0.78) 100%),
+                url('https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1800&q=80') center/cover no-repeat;
+        }
+        .ag-cta-bg {
+            background:
+                linear-gradient(180deg, rgba(7, 23, 48, 0.72) 0%, rgba(7, 23, 48, 0.85) 100%),
+                url('https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1600&q=80') center/cover no-repeat;
+        }
+    </style>
+</head>
+<body class="bg-white text-ink-950 antialiased selection:bg-brand-100 selection:text-brand-900">
+
+{{-- =====================================================================
+     FLOATING FIXED PILL NAVBAR (FOLLOWS SCROLL + AUTO ACTIVE STATE)
+====================================================================== --}}
+<header id="floating-navbar" class="fixed top-6 left-0 right-0 z-50 pointer-events-none transition-all duration-300">
+    <div class="w-full max-w-[1460px] mx-auto px-6 sm:px-10 flex items-center justify-between gap-3">
+        {{-- Brand Pill --}}
+        <a href="#home" class="pointer-events-auto h-11 inline-flex items-center gap-2.5 bg-white/95 backdrop-blur-md border border-slate-200/80 text-ink-950 pl-2 pr-4 rounded-full shrink-0 whitespace-nowrap transition hover:border-brand-300">
+            <span class="w-7 h-7 rounded-full bg-brand-600 text-white font-extrabold text-xs flex items-center justify-center">G</span>
+            <span class="font-extrabold text-sm tracking-tight">Griyasoft</span>
+        </a>
+
+        {{-- Center Nav Pill --}}
+        <nav class="pointer-events-auto hidden lg:flex items-center gap-1 h-11 bg-white/95 backdrop-blur-md border border-slate-200/80 text-ink-700 px-1.5 rounded-full text-xs font-semibold whitespace-nowrap">
+            <a href="#home" data-nav="home" class="nav-pill-link px-3.5 py-1.5 rounded-full bg-brand-50 text-brand-700 transition">Home</a>
+            <a href="#tentang" data-nav="tentang" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Tentang</a>
+            <a href="#alur" data-nav="alur" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Program PKL</a>
+            <a href="#why" data-nav="why" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Keunggulan</a>
+            <a href="#produk" data-nav="produk" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Produk</a>
+            <a href="#berita" data-nav="berita" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Berita</a>
+            <a href="#kontak" class="ml-1 inline-flex items-center gap-2 bg-slate-100 hover:bg-brand-50 text-ink-500 pl-3 pr-1 py-1 rounded-full transition">
+                <span class="text-[11px]">Kontak</span>
+                <span class="w-6 h-6 rounded-full bg-ink-950 text-white flex items-center justify-center">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </span>
+            </a>
+        </nav>
+
+        {{-- Right Auth Pill --}}
+        <div class="pointer-events-auto shrink-0">
+            @auth
+                <a href="{{ route('admin.dashboard') }}" class="h-11 inline-flex items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/80 hover:border-brand-400 hover:text-brand-700 text-ink-950 px-5 rounded-full text-xs font-bold whitespace-nowrap transition">
+                    Dashboard
+                </a>
+            @else
+                <a href="{{ route('login') }}" class="h-11 inline-flex items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/80 hover:border-brand-400 hover:text-brand-700 text-ink-950 px-5 rounded-full text-xs font-bold whitespace-nowrap transition">
+                    Login Admin
+                </a>
+            @endauth
+        </div>
+    </div>
+</header>
+
+{{-- =====================================================================
+     1. HERO FRAME (1:1 AGRONE — HEADLINE, FLOATING BLUE CARD, 2 BOTTOM CARDS)
+====================================================================== --}}
+<section id="home" class="min-h-screen w-full max-w-[1520px] mx-auto px-3 sm:px-4 py-3 flex flex-col">
+    <div class="ag-hero-bg relative flex-1 rounded-[28px] sm:rounded-[34px] overflow-hidden text-white pt-20 sm:pt-24 px-5 sm:px-8 lg:px-10 pb-5 sm:pb-8 flex flex-col justify-between">
+
+        {{-- Middle: Editorial Headline Left + Floating Blue Rating/Stats Card Right --}}
+        <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-8 lg:my-4">
+            <div class="lg:col-span-7">
+                <h1 class="text-4xl sm:text-5xl lg:text-[3.85rem] font-medium leading-[1.08] gs-display text-white">
+                    Membangun Talenta<br>
+                    <span class="inline-flex items-center gap-3">
+                        Masa Depan Digital
+                        <span class="hidden sm:inline-flex w-10 h-10 rounded-full border border-white/40 items-center justify-center text-brand-300">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m9-9H3m15.364-6.364l-12.728 12.728m0-12.728l12.728 12.728"/></svg>
+                        </span>
+                    </span>
+                </h1>
+                <div class="mt-6">
+                    <a href="#alur" class="inline-flex items-center gap-2.5 border border-white/45 hover:bg-white hover:text-ink-950 text-white px-5 py-2 rounded-full text-xs font-semibold transition">
+                        <span>Gabung Program PKL</span>
+                        <span>→</span>
+                    </a>
+                </div>
+            </div>
+
+            {{-- Floating Blue Accent Card (1:1 Agrone Lime Card -> Griyasoft Blue) --}}
+            <div class="lg:col-span-5 lg:justify-self-end w-full max-w-[235px]">
+                <div class="rounded-[24px] bg-brand-600/95 backdrop-blur-sm p-5 text-white shadow-2xl border border-white/20 flex flex-col justify-between min-h-[210px]">
+                    <div>
+                        <div class="flex items-baseline gap-1">
+                            <span class="text-3xl font-extrabold gs-tabular">4.9</span>
+                            <span class="text-brand-200 text-lg">★</span>
+                        </div>
+                        <p class="text-[11px] text-brand-100 mt-0.5 leading-snug">
+                            {{ max($stats['students'], 53) }}+ Siswa PKL & {{ max($stats['schools'], 10) }} SMK Partner
+                        </p>
+                        <div class="mt-3 flex -space-x-2">
+                            <span class="w-8 h-8 rounded-full bg-white text-brand-700 font-bold text-xs flex items-center justify-center ring-2 ring-brand-600">A</span>
+                            <span class="w-8 h-8 rounded-full bg-brand-100 text-brand-800 font-bold text-xs flex items-center justify-center ring-2 ring-brand-600">Z</span>
+                            <span class="w-8 h-8 rounded-full bg-ink-950 text-white font-bold text-xs flex items-center justify-center ring-2 ring-brand-600">R</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex items-center justify-between">
+                        <span class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-[10px] font-bold">PKL</span>
+                        <x-ui.icon-arrow variant="dark" href="#tentang" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Bottom Row: 2 Floating White Bento Cards inside Hero --}}
+        <div class="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {{-- Left Floating Card --}}
+            <div class="relative bg-white/95 backdrop-blur rounded-[24px] p-4 sm:p-5 text-ink-950 flex items-center gap-4 shadow-lg">
+                <img src="https://images.unsplash.com/photo-1551650975-87deedd944c3?auto=format&fit=crop&w=400&q=80"
+                     alt="Absensi Mobile"
+                     class="w-28 sm:w-36 h-24 sm:h-28 rounded-2xl object-cover shrink-0">
+                <div class="min-w-0 pr-6">
+                    <h3 class="text-base font-extrabold text-ink-950 gs-display">Absensi PKL Mobile</h3>
+                    <p class="text-xs text-ink-500 mt-1 line-clamp-2">Validasi lokasi GPS radius kantor & foto kamera langsung dari aplikasi Flutter.</p>
+                    <a href="#produk" class="mt-3 inline-flex items-center px-3.5 py-1 rounded-full border border-slate-200 hover:border-brand-500 text-[11px] font-semibold text-ink-700 transition">
+                        Lihat Detail
+                    </a>
+                </div>
+                <div class="absolute top-3.5 right-3.5">
+                    <x-ui.icon-arrow variant="brand" href="#produk" />
+                </div>
+            </div>
+
+            {{-- Right Floating Card --}}
+            <div class="bg-white/95 backdrop-blur rounded-[24px] p-4 sm:p-5 text-ink-950 flex items-center justify-between gap-4 shadow-lg">
+                <div class="min-w-0">
+                    <h3 class="text-base font-extrabold text-ink-950 gs-display">Griyasoft System V2</h3>
+                    <p class="text-xs text-ink-500 mt-1 max-w-xs">Panel admin terpusat untuk approval siswa, mentor, rekap absensi, & laporan PDF/CSV.</p>
+                    <div class="mt-3 flex items-center gap-2">
+                        <a href="{{ route('login') }}" class="inline-flex items-center px-4 py-1.5 rounded-full bg-ink-950 hover:bg-brand-600 text-white text-[11px] font-semibold transition">
+                            Buka Portal
+                        </a>
+                        <x-ui.icon-arrow variant="dark" :href="route('login')" class="!w-7 !h-7" />
+                    </div>
+                </div>
+                <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=400&q=80"
+                     alt="Dashboard Griyasoft"
+                     class="w-28 sm:w-36 h-24 sm:h-28 rounded-2xl object-cover shrink-0">
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- =====================================================================
+     2. EDITORIAL INTRO + 3-COLUMN VISUAL SHOWCASE (1:1 AGRONE SECTION 2)
+====================================================================== --}}
+<section id="tentang" class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex flex-col justify-center gap-12">
+    {{-- Top Staggered Headline + Right Pill --}}
+    <div class="flex flex-col md:flex-row md:items-start justify-between gap-6">
+        <h2 class="text-3xl sm:text-4xl lg:text-[2.85rem] font-semibold text-ink-950 leading-[1.15] gs-display max-w-3xl">
+            <span class="inline-flex items-center gap-2 align-middle mr-1">
+                <span class="w-8 h-8 rounded-full bg-brand-600 text-white inline-flex items-center justify-center text-xs font-bold">G</span>
+            </span>
+            Ekosistem Digital<br>
+            <span class="md:ml-10">untuk mencetak talenta</span>
+            <span class="inline-block w-6 h-6 rounded-full bg-brand-100 text-brand-600 text-xs text-center leading-6 align-middle mx-1">✦</span><br>
+            <span class="md:ml-24">siap industri tanpa batas</span>
+        </h2>
+        <a href="#alur" class="self-start px-5 py-2 rounded-full border border-slate-300 hover:border-brand-600 hover:text-brand-600 text-xs font-semibold text-ink-700 transition">
+            Program PKL →
+        </a>
+    </div>
+
+    {{-- 4-Column Row: Text + Arrows on Left, 3 Tall Visual Cards on Right --}}
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-3 flex flex-col justify-between gap-6">
+            <div>
+                <p class="text-xs sm:text-sm text-ink-500 leading-relaxed">
+                    Griyasoft menggabungkan Software House, Production House, dan Talent Hub dalam satu ekosistem terintegrasi. Saat ini mengelola
+                    <strong class="text-ink-950">{{ $stats['students'] }} siswa PKL</strong>,
+                    <strong class="text-ink-950">{{ $stats['mentors'] }} mentor</strong>, dan
+                    <strong class="text-ink-950">{{ $stats['schools'] }} sekolah partner</strong>.
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="#ekosistem-cards" class="w-9 h-9 rounded-full border border-slate-200 hover:border-brand-500 flex items-center justify-center text-ink-700 text-sm transition">←</a>
+                <a href="#alur" class="w-9 h-9 rounded-full border border-slate-200 hover:border-brand-500 flex items-center justify-center text-ink-700 text-sm transition">→</a>
+            </div>
+        </div>
+
+        <div id="ekosistem-cards" class="lg:col-span-9 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            @php
+                $pillars = [
+                    ['title' => 'Software House', 'sub' => 'Web, Mobile Flutter & API', 'img' => 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=600&q=80'],
+                    ['title' => 'Production House', 'sub' => 'UI/UX & Konten Digital', 'img' => 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=600&q=80'],
+                    ['title' => 'Talent Hub PKL', 'sub' => 'Mentoring & Sertifikasi', 'img' => 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=600&q=80'],
+                ];
+            @endphp
+            @foreach ($pillars as $p)
+                <div class="group">
+                    <div class="overflow-hidden rounded-[22px] aspect-[4/4.6] bg-surface-soft">
+                        <img src="{{ $p['img'] }}" alt="{{ $p['title'] }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                    </div>
+                    <div class="mt-3 flex items-center justify-between">
+                        <div>
+                            <div class="text-sm font-bold text-ink-950">{{ $p['title'] }}</div>
+                            <div class="text-[11px] text-ink-500">{{ $p['sub'] }}</div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+</section>
+
+{{-- =====================================================================
+     3. CENTERED HEADLINE + INTERACTIVE SPLIT FEATURE TABS (1:1 AGRONE SECTION 3)
+====================================================================== --}}
+<section id="alur" class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex flex-col justify-center gap-12">
+    <h2 class="text-center text-3xl sm:text-4xl lg:text-[2.85rem] font-semibold text-ink-950 leading-[1.15] gs-display max-w-2xl mx-auto">
+        <span class="inline-block text-brand-600 mr-1">✦</span>
+        Alur Program PKL<br>
+        terstruktur menuju
+        <span class="inline-block w-12 h-5 rounded-full bg-brand-500 align-middle mx-1"></span><br>
+        kompetensi industri
+    </h2>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        {{-- Left Interactive Vertical Tab List --}}
+        <div class="lg:col-span-5 space-y-2" id="workflow-tabs">
+            @php
+                $workflowSteps = [
+                    ['num' => '01', 'title' => '01. Registration & Pengajuan Sekolah', 'desc' => 'Sekolah atau siswa mendaftarkan data diri, jurusan, periode PKL, dan kebutuhan mentor melalui sistem Griyasoft.', 'img' => 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=900&q=80'],
+                    ['num' => '02', 'title' => '02. Selection & Penempatan Mentor', 'desc' => 'Admin memverifikasi pendaftaran, menyetujui akun siswa, dan menetapkan mentor pembimbing sesuai kompetensi.', 'img' => 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=900&q=80'],
+                    ['num' => '03', 'title' => '03. Execution & Absensi GPS Harian', 'desc' => 'Siswa aktif mengerjakan proyek nyata sembari mencatat kehadiran harian via aplikasi Flutter (GPS + Kamera).', 'img' => 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=900&q=80'],
+                    ['num' => '04', 'title' => '04. Evaluation & Certification', 'desc' => 'Rekap kehadiran otomatis diekspor ke PDF/Excel beserta penilaian proyek dan sertifikat kelulusan PKL.', 'img' => 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80'],
+                ];
+            @endphp
+            @foreach ($workflowSteps as $idx => $st)
+                <button type="button"
+                        data-step-idx="{{ $idx }}"
+                        data-step-img="{{ $st['img'] }}"
+                        data-step-title="{{ $st['title'] }}"
+                        onclick="selectWorkflowStep(this)"
+                        class="workflow-tab w-full text-left pl-4 pr-3 py-3 border-l-2 transition {{ $idx === 0 ? 'border-ink-950 text-ink-950' : 'border-slate-200 text-ink-500 hover:text-ink-950' }}">
+                    <div class="text-sm font-bold">{{ $st['title'] }}</div>
+                    <p class="workflow-desc mt-1.5 text-xs text-ink-500 leading-relaxed {{ $idx === 0 ? '' : 'hidden' }}">
+                        {{ $st['desc'] }}
+                    </p>
+                </button>
+            @endforeach
+        </div>
+
+        {{-- Right Soft-Blue Showcase Card --}}
+        <div class="lg:col-span-7">
+            <div class="ag-surface rounded-[28px] p-4 sm:p-6">
+                <div class="overflow-hidden rounded-[22px] aspect-[16/10] bg-white">
+                    <img id="workflow-preview-img"
+                         src="{{ $workflowSteps[0]['img'] }}"
+                         alt="Alur PKL Griyasoft"
+                         class="w-full h-full object-cover transition duration-300">
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- =====================================================================
+     4. SPLIT RELIABILITY SECTION (1:1 AGRONE SECTION 4)
+====================================================================== --}}
+<section class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex items-center">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center w-full">
+        {{-- Left Tall Rounded Image --}}
+        <div class="lg:col-span-5">
+            <div class="overflow-hidden rounded-[28px] aspect-[4/4.3] bg-surface-soft shadow-sm">
+                <img src="https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=900&q=80"
+                     alt="Kualitas Industri Griyasoft"
+                     class="w-full h-full object-cover">
+            </div>
+        </div>
+
+        {{-- Right Editorial Copy + 2 Mini Feature Columns --}}
+        <div class="lg:col-span-7 lg:pl-6">
+            <span class="inline-block px-3 py-1 rounded-full border border-slate-200 text-[11px] font-semibold text-ink-500 mb-4">
+                Teruji Industri
+            </span>
+            <h2 class="text-3xl sm:text-4xl font-semibold text-ink-950 leading-[1.15] gs-display">
+                Dirancang untuk disiplin<br>dan kesiapan kerja nyata
+            </h2>
+            <p class="mt-4 text-sm text-ink-500 leading-relaxed max-w-lg">
+                Setiap peserta PKL dibekali alur kerja profesional: manajemen tugas harian, code review bersama mentor, hingga absensi digital berbasis lokasi GPS yang transparan bagi pihak sekolah.
+            </p>
+
+            <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-6 pt-6 border-t border-slate-100">
+                <div>
+                    <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center mb-3">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    </div>
+                    <h3 class="text-sm font-bold text-ink-950">Geofencing Akurat</h3>
+                    <p class="mt-1 text-xs text-ink-500 leading-relaxed">Validasi radius kantor dan verifikasi kamera langsung dari server Laravel Sanctum.</p>
+                </div>
+
+                <div>
+                    <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center mb-3">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <h3 class="text-sm font-bold text-ink-950">Monitoring Real-Time</h3>
+                    <p class="mt-1 text-xs text-ink-500 leading-relaxed">Admin dan mentor memantau status kehadiran harian serta laporan ekspor CSV/PDF kapan saja.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- =====================================================================
+     5. "WHY GRIYASOFT?" SOFT CONTAINER + ACCORDION + FULL BANNER (1:1 AGRONE SECTION 5)
+====================================================================== --}}
+<section id="why" class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex flex-col justify-center">
+    {{-- Heading Peeking Above Container --}}
+    <h2 class="text-center text-4xl sm:text-5xl font-semibold text-ink-950 gs-display -mb-4 relative z-0">
+        Why Griyasoft?
+    </h2>
+
+    {{-- Large Soft-Blue Rounded Container --}}
+    <div class="ag-surface rounded-[32px] p-4 sm:p-6 lg:p-8 relative z-10 space-y-5">
+        {{-- Interactive White Accordion Card --}}
+        <div class="bg-white rounded-[24px] divide-y divide-slate-100 overflow-hidden shadow-sm">
+            @php
+                $reasons = [
+                    ['title' => 'Integrasi Absensi Mobile & Web Admin', 'desc' => 'Data kehadiran siswa dari aplikasi Flutter langsung tersinkronisasi ke Dashboard Admin lengkap dengan foto selfie dan jarak GPS.', 'img' => 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=500&q=80'],
+                    ['title' => 'Kurikulum Berbasis Proyek Produksi', 'desc' => 'Peserta tidak hanya belajar teori, tetapi ikut membangun fitur nyata bersama tim Software House dan Production House.', 'img' => 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=500&q=80'],
+                    ['title' => 'Pendampingan Mentor Berpengalaman', 'desc' => 'Setiap siswa dipasangkan dengan mentor aktif yang membimbing teknis, etika kerja, hingga evaluasi berkala.', 'img' => 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=500&q=80'],
+                    ['title' => 'Rekap Laporan Sekolah Otomatis', 'desc' => 'Cetak PDF dan unduh Excel (CSV) untuk data peserta maupun rekap kehadiran bulanan cukup dalam satu klik.', 'img' => 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=500&q=80'],
+                ];
+            @endphp
+            @foreach ($reasons as $idx => $r)
+                <div class="accordion-item">
+                    <button type="button" onclick="toggleAccordion(this)" class="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-slate-50/70 transition">
+                        <span class="text-sm font-bold text-ink-950">{{ $r['title'] }}</span>
+                        <span class="accordion-icon text-ink-500 text-xs transition-transform {{ $idx === 0 ? 'rotate-180' : '' }}">▼</span>
+                    </button>
+                    <div class="accordion-body px-6 pb-5 {{ $idx === 0 ? '' : 'hidden' }}">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <p class="text-xs text-ink-500 leading-relaxed max-w-xl">{{ $r['desc'] }}</p>
+                            <img src="{{ $r['img'] }}" alt="{{ $r['title'] }}" class="w-full sm:w-44 h-24 rounded-xl object-cover shrink-0">
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+
+        {{-- Full-Width Visual Banner with Bottom-Left White Overlay Card --}}
+        <div class="relative rounded-[24px] overflow-hidden min-h-[340px] sm:min-h-[390px] flex items-end p-4 sm:p-6 bg-ink-950">
+            <img src="https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1500&q=80"
+                 alt="Ekosistem Kerja Griyasoft"
+                 class="absolute inset-0 w-full h-full object-cover opacity-75">
+            <div class="absolute inset-0 bg-gradient-to-t from-ink-950/75 via-ink-950/20 to-transparent"></div>
+
+            <div class="relative z-10 bg-white rounded-[22px] p-5 sm:p-6 max-w-sm shadow-xl">
+                <div class="absolute -top-3 -right-3">
+                    <x-ui.icon-arrow variant="brand" :href="route('login')" />
+                </div>
+                <p class="text-sm sm:text-base font-bold text-ink-950 leading-snug">
+                    Meningkatkan kualitas dan kedisiplinan peserta PKL secara signifikan.
+                </p>
+                <div class="mt-4 flex items-center gap-2">
+                    <a href="{{ route('login') }}" class="px-4 py-1.5 rounded-full border border-slate-200 hover:border-brand-600 text-xs font-semibold text-ink-950 transition">
+                        Buka Panel Admin
+                    </a>
+                    <x-ui.icon-arrow variant="dark" :href="route('login')" class="!w-7 !h-7" />
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- =====================================================================
+     6. "EXPLORE OUR PRODUCTS" 4-COLUMN BENTO GRID (1:1 AGRONE SECTION 6)
+====================================================================== --}}
+<section id="produk" class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex flex-col justify-center gap-8">
+    <div class="flex items-center justify-between gap-4">
+        <h2 class="text-3xl sm:text-4xl font-semibold text-ink-950 gs-display">Explore Our Products</h2>
+        <div class="flex items-center gap-2">
+            <span class="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-ink-500 text-sm">←</span>
+            <span class="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-ink-700 text-sm">→</span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        @php
+            $products = [
+                ['tag' => 'MOBILE', 'title' => 'Absensi PKL Flutter', 'sub' => 'GPS & Kamera Android', 'active' => true, 'img' => 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=600&q=80'],
+                ['tag' => 'WEB', 'title' => 'Admin Command Center', 'sub' => 'Dashboard Laravel 13', 'active' => false, 'img' => 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80'],
+                ['tag' => 'API', 'title' => 'Griyasoft Sanctum API', 'sub' => 'REST API v1 Geofencing', 'active' => false, 'img' => 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80'],
+                ['tag' => 'REPORT', 'title' => 'Rekap & Export Otomatis', 'sub' => 'Cetak PDF & Excel CSV', 'active' => false, 'img' => 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=600&q=80'],
+            ];
+        @endphp
+        @foreach ($products as $prod)
+            <div class="group">
+                <div class="relative ag-surface rounded-[22px] p-4 aspect-square flex items-center justify-center overflow-hidden">
+                    <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-bold">
+                        {{ $prod['tag'] }}
+                    </span>
+                    <img src="{{ $prod['img'] }}" alt="{{ $prod['title'] }}" class="w-full h-full object-cover rounded-2xl group-hover:scale-105 transition duration-500">
+                    <div class="absolute bottom-3 right-3">
+                        <x-ui.icon-arrow :variant="$prod['active'] ? 'brand' : 'light'" :href="route('login')" />
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <h3 class="text-sm font-bold text-ink-950">{{ $prod['title'] }}</h3>
+                    <p class="text-xs text-ink-500">{{ $prod['sub'] }}</p>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</section>
+
+{{-- =====================================================================
+     7. "NEWS & ARTICLES" + ALUMNI TESTIMONI (1:1 AGRONE SECTION 7)
+====================================================================== --}}
+<section id="berita" class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex flex-col justify-center gap-10">
+    <div class="flex items-end justify-between gap-4">
+        <h2 class="text-3xl sm:text-4xl font-semibold text-ink-950 gs-display">News & Articles</h2>
+        <a href="{{ route('login') }}" class="text-xs font-bold text-brand-600 hover:underline">Kelola Berita →</a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        @php
+            $articles = [
+                ['title' => 'Peluncuran Aplikasi Absensi PKL Mobile dengan Validasi Radius GPS', 'tag' => 'Produk', 'active' => true, 'img' => 'https://images.unsplash.com/photo-1526498460520-4c246339dccb?auto=format&fit=crop&w=700&q=80'],
+                ['title' => 'Penyambutan Peserta PKL SMKN Partner Gelombang Baru 2026', 'tag' => 'Kegiatan', 'active' => false, 'img' => 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=700&q=80'],
+                ['title' => 'Bagaimana Kurikulum Proyek Nyata Mempercepat Kesiapan Kerja Siswa', 'tag' => 'Alumni', 'active' => false, 'img' => 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=700&q=80'],
+            ];
+        @endphp
+        @foreach ($articles as $art)
+            <article class="group">
+                <div class="relative rounded-[22px] overflow-hidden aspect-[4/3] bg-surface-soft">
+                    <img src="{{ $art['img'] }}" alt="{{ $art['title'] }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                    <div class="absolute top-3 right-3">
+                        <x-ui.icon-arrow :variant="$art['active'] ? 'brand' : 'light'" href="#kontak" />
+                    </div>
+                </div>
+                <h3 class="mt-4 text-sm sm:text-base font-bold text-ink-950 leading-snug">{{ $art['title'] }}</h3>
+                <div class="mt-3">
+                    <span class="inline-block px-3.5 py-1 rounded-full border border-slate-200 text-[11px] font-semibold text-ink-500">
+                        {{ $art['tag'] }}
+                    </span>
+                </div>
+            </article>
+        @endforeach
+    </div>
+</section>
+
+{{-- =====================================================================
+     8. OVERLAPPING CTA BANNER + DEEP NAVY FOOTER + GIANT WORDMARK (1:1 AGRONE FOOTER)
+====================================================================== --}}
+<section id="kontak" class="pt-12">
+    {{-- Overlapping Rounded CTA Banner --}}
+    <div class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10 -mb-24">
+        <div class="ag-cta-bg rounded-[28px] px-6 sm:px-12 py-14 sm:py-16 text-center text-white shadow-2xl">
+            <h2 class="text-2xl sm:text-4xl font-semibold gs-display leading-tight">
+                Siap Bergabung di Griyasoft<br>Ready, Steady, Go
+            </h2>
+            <form action="{{ route('login') }}" method="GET" class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-md mx-auto">
+                <input type="email" placeholder="Masukkan email sekolah / siswa..."
+                       class="w-full sm:flex-1 px-5 py-2.5 rounded-full bg-white text-ink-950 text-xs outline-none placeholder:text-slate-400">
+                <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-full bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition shrink-0">
+                    Mulai Sekarang
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {{-- Deep Navy Footer --}}
+    <footer class="bg-[#071A2F] text-white pt-36 overflow-hidden">
+        <div class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-12 border-b border-white/10 text-xs">
+                <div>
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="w-6 h-6 rounded-full bg-brand-600 text-white font-extrabold text-[11px] flex items-center justify-center">G</span>
+                        <span class="font-bold text-sm">Griyasoft</span>
+                    </div>
+                    <p class="text-slate-400 leading-relaxed max-w-xs">
+                        Ekosistem Software House, Production House, dan Talent Hub PKL terintegrasi di Banjarnegara.
+                    </p>
+                    <div class="mt-4 flex items-center gap-2">
+                        <a href="#home" class="w-7 h-7 rounded-full border border-white/20 hover:border-brand-400 flex items-center justify-center text-[10px]">IG</a>
+                        <a href="#home" class="w-7 h-7 rounded-full border border-white/20 hover:border-brand-400 flex items-center justify-center text-[10px]">GH</a>
+                        <a href="#home" class="w-7 h-7 rounded-full border border-white/20 hover:border-brand-400 flex items-center justify-center text-[10px]">IN</a>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-white mb-3">Perusahaan</h4>
+                    <ul class="space-y-2 text-slate-400">
+                        <li><a href="#tentang" class="hover:text-white transition">Tentang Kami</a></li>
+                        <li><a href="#why" class="hover:text-white transition">Keunggulan</a></li>
+                        <li><a href="#berita" class="hover:text-white transition">Berita & Artikel</a></li>
+                        <li><a href="{{ route('login') }}" class="hover:text-white transition">Admin Panel</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-white mb-3">Program PKL</h4>
+                    <ul class="space-y-2 text-slate-400">
+                        <li><a href="#alur" class="hover:text-white transition">Alur Pendaftaran</a></li>
+                        <li><a href="#produk" class="hover:text-white transition">Absensi Mobile</a></li>
+                        <li><a href="{{ route('admin.students.recap') }}" class="hover:text-white transition">Rekap Peserta</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-white mb-3">Produk Utama</h4>
+                    <ul class="space-y-2 text-slate-400">
+                        <li><a href="#produk" class="hover:text-white transition">Absensi PKL Flutter</a></li>
+                        <li><a href="#produk" class="hover:text-white transition">Griyasoft System V2</a></li>
+                        <li><a href="#produk" class="hover:text-white transition">Sanctum Attendance API</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        {{-- Giant Edge-to-Edge Cropped Wordmark + Floating Blue Pill CTA (1:1 Agrone Bottom) --}}
+        <div class="relative w-full max-w-[1480px] mx-auto px-4 pt-6 -mb-5 sm:-mb-10">
+            <div class="text-[20vw] xl:text-[15.5rem] font-bold leading-[0.82] tracking-[-0.04em] text-white text-center select-none">
+                Griyasoft
+            </div>
+            <div class="absolute right-6 sm:right-14 bottom-8 sm:bottom-12">
+                <x-ui.button :href="route('login')" variant="primary" size="sm" :arrow="true">
+                    Portal Admin
+                </x-ui.button>
+            </div>
+        </div>
+    </footer>
+</section>
+
+<script>
+    function selectWorkflowStep(btn) {
+        document.querySelectorAll('.workflow-tab').forEach(el => {
+            el.classList.remove('border-ink-950', 'text-ink-950');
+            el.classList.add('border-slate-200', 'text-ink-500');
+            el.querySelector('.workflow-desc')?.classList.add('hidden');
+        });
+        btn.classList.remove('border-slate-200', 'text-ink-500');
+        btn.classList.add('border-ink-950', 'text-ink-950');
+        btn.querySelector('.workflow-desc')?.classList.remove('hidden');
+
+        const img = document.getElementById('workflow-preview-img');
+        if (img && btn.dataset.stepImg) {
+            img.src = btn.dataset.stepImg;
+        }
+    }
+
+    function toggleAccordion(btn) {
+        const item = btn.closest('.accordion-item');
+        const body = item.querySelector('.accordion-body');
+        const icon = item.querySelector('.accordion-icon');
+        const isHidden = body.classList.contains('hidden');
+
+        document.querySelectorAll('.accordion-item').forEach(el => {
+            el.querySelector('.accordion-body')?.classList.add('hidden');
+            el.querySelector('.accordion-icon')?.classList.remove('rotate-180');
+        });
+
+        if (isHidden) {
+            body.classList.remove('hidden');
+            icon.classList.add('rotate-180');
+        }
+    }
+
+    // Floating navbar scroll behavior + active link highlight
+    (function () {
+        const nav = document.getElementById('floating-navbar');
+        const links = document.querySelectorAll('.nav-pill-link');
+        const sections = ['home', 'tentang', 'alur', 'why', 'produk', 'berita']
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
+
+        function onScroll() {
+            if (window.scrollY > 40) {
+                nav.classList.remove('top-6');
+                nav.classList.add('top-3');
+            } else {
+                nav.classList.remove('top-3');
+                nav.classList.add('top-6');
+            }
+
+            let current = 'home';
+            const scrollPos = window.scrollY + 180;
+            for (const sec of sections) {
+                if (sec.offsetTop <= scrollPos) {
+                    current = sec.id;
+                }
+            }
+
+            links.forEach(a => {
+                const active = a.dataset.nav === current;
+                a.classList.toggle('bg-brand-50', active);
+                a.classList.toggle('text-brand-700', active);
+                a.classList.toggle('hover:bg-slate-100', !active);
+            });
+        }
+
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+    })();
+</script>
+</body>
+</html>

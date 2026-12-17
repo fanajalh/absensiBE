@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Attendance;
+use App\Models\Student;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class AttendanceController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $date = $request->string('date')->toString();
+        $month = $request->string('month')->toString() ?: now()->format('Y-m');
+        $status = $request->string('status')->toString();
+        $studentId = $request->integer('student_id') ?: null;
+
+        $query = $this->filteredQuery($date, $month, $status, $studentId);
+        $attendances = $query->paginate(20)->withQueryString();
+        $students = Student::query()->with('user')->get()->sortBy(fn ($s) => $s->user?->name);
+
+        $summary = [
+            'hadir' => (clone $query)->where('status', 'HADIR')->count(),
+            'terlambat' => (clone $query)->where('status', 'TERLAMBAT')->count(),
+            'izin_sakit' => (clone $query)->whereIn('status', ['IZIN', 'SAKIT'])->count(),
+        ];
+
+        return view('admin.attendances.index', compact('attendances', 'students', 'date', 'month', 'status', 'studentId', 'summary'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $date = $request->string('date')->toString();
+        $month = $request->string('month')->toString() ?: now()->format('Y-m');
+        $status = $request->string('status')->toString();
+        $studentId = $request->integer('student_id') ?: null;
+
+        $rows = $this->filteredQuery($date, $month, $status, $studentId)->get();
+        $filename = 'rekap-absensi-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Tanggal', 'Nama Siswa', 'Sekolah', 'Jam Masuk', 'Jarak Masuk (m)', 'Jam Pulang', 'Jarak Pulang (m)', 'Status', 'Catatan']);
+
+            foreach ($rows as $row) {
+                fputcsv($out, [
+                    $row->date?->format('Y-m-d'),
+                    $row->student?->user?->name ?? '-',
+                    $row->student?->school?->name ?? '-',
+                    $row->check_in_at?->format('H:i:s') ?? '-',
+                    $row->check_in_distance ?? '-',
+                    $row->check_out_at?->format('H:i:s') ?? '-',
+                    $row->check_out_distance ?? '-',
+                    $row->status,
+                    $row->notes ?? '-',
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function filteredQuery(string $date, string $month, string $status, ?int $studentId)
+    {
+        $query = Attendance::query()
+            ->with(['student.user', 'student.school'])
+            ->orderByDesc('date')
+            ->orderByDesc('check_in_at');
+
+        if ($date !== '') {
+            $query->whereDate('date', $date);
+        } elseif ($month !== '') {
+            $query->where('date', 'like', $month.'%');
+        }
+
+        if ($status !== '') {
+            $query->where('status', $status);
+        }
+
+        if ($studentId) {
+            $query->where('student_id', $studentId);
+        }
+
+        return $query;
+    }
+}

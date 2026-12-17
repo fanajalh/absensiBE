@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Major;
+use App\Models\Mentor;
+use App\Models\School;
+use App\Models\User;
+use App\Models\WorkSchedule;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
+
+class MasterController extends Controller
+{
+    public function mentors(): View
+    {
+        $mentors = Mentor::query()->withCount('students')->latest()->get();
+
+        return view('admin.master.mentors', compact('mentors'));
+    }
+
+    public function storeMentor(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'unique:mentors,email'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'division' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        Mentor::query()->create($validated);
+
+        return back()->with('success', 'Mentor berhasil ditambahkan.');
+    }
+
+    public function destroyMentor(Mentor $mentor): RedirectResponse
+    {
+        $mentor->delete();
+
+        return back()->with('success', 'Mentor berhasil dihapus.');
+    }
+
+    public function schools(): View
+    {
+        $schools = School::query()->withCount('students')->latest()->get();
+
+        return view('admin.master.schools', compact('schools'));
+    }
+
+    public function storeSchool(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'contact_person' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        School::query()->create($validated);
+
+        return back()->with('success', 'Sekolah partner berhasil ditambahkan.');
+    }
+
+    public function destroySchool(School $school): RedirectResponse
+    {
+        $school->delete();
+
+        return back()->with('success', 'Sekolah berhasil dihapus.');
+    }
+
+    public function majors(): View
+    {
+        $majors = Major::query()->withCount('students')->latest()->get();
+
+        return view('admin.master.majors', compact('majors'));
+    }
+
+    public function storeMajor(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'code' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        Major::query()->create($validated);
+
+        return back()->with('success', 'Program keahlian berhasil ditambahkan.');
+    }
+
+    public function destroyMajor(Major $major): RedirectResponse
+    {
+        $major->delete();
+
+        return back()->with('success', 'Program keahlian berhasil dihapus.');
+    }
+
+    public function workSchedule(): View
+    {
+        $schedule = WorkSchedule::active();
+
+        return view('admin.master.work-schedule', compact('schedule'));
+    }
+
+    public function updateWorkSchedule(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'office_address' => ['nullable', 'string', 'max:255'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'radius_meters' => ['required', 'integer', 'min:10', 'max:5000'],
+            'check_in_start' => ['required', 'string'],
+            'check_in_end' => ['required', 'string'],
+            'late_after' => ['required', 'string'],
+            'check_out_start' => ['required', 'string'],
+        ]);
+
+        $schedule = WorkSchedule::query()->where('is_active', true)->first();
+        if ($schedule) {
+            $schedule->update($validated);
+        } else {
+            WorkSchedule::query()->create($validated + ['is_active' => true]);
+        }
+
+        return back()->with('success', 'Jam kerja & lokasi kantor GPS berhasil diperbarui.');
+    }
+
+    public function users(): View
+    {
+        $users = User::query()->latest()->paginate(20);
+
+        return view('admin.master.users', compact('users'));
+    }
+
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:6'],
+            'role' => ['required', 'in:admin,mentor,siswa'],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        User::query()->create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => $validated['role'],
+            'phone' => $validated['phone'] ?? null,
+        ]);
+
+        return back()->with('success', 'User berhasil ditambahkan.');
+    }
+
+    public function destroyUser(User $user): RedirectResponse
+    {
+        if ($user->id === auth()->id()) {
+            return back()->withErrors(['user' => 'Tidak dapat menghapus akun yang sedang login.']);
+        }
+
+        $user->delete();
+
+        return back()->with('success', 'User berhasil dihapus.');
+    }
+}
