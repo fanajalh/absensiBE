@@ -57,28 +57,30 @@
 
 <div class="min-h-screen flex bg-[#F4F6FA]">
     {{-- Light Clean Sidebar (Donezo 1:1 in Griyasoft Blue) --}}
-    <aside class="no-print fixed inset-y-0 left-0 z-30 w-64 bg-[#F8F9FC] border-r border-slate-200/70 flex flex-col justify-between">
-        <div class="overflow-y-auto py-6">
+    <aside class="no-print fixed inset-y-0 left-0 z-30 w-[264px] bg-[#F8F9FC] border-r border-slate-200/70 flex flex-col">
+        <div class="shrink-0 px-6 pt-5 pb-4">
             {{-- Brand --}}
-            <a href="{{ route('landing') }}" class="flex items-center gap-2.5 px-6 mb-8 group">
+            <a href="{{ route('landing') }}" class="flex items-center gap-2.5 group">
                 <div class="w-9 h-9 rounded-full bg-brand-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm shadow-brand-600/30">
                     G
                 </div>
                 <span class="font-extrabold text-lg text-ink-950 tracking-tight group-hover:text-brand-600 transition">Griyasoft</span>
             </a>
+        </div>
 
+        <div class="flex-1 min-h-0 overflow-y-auto px-0 pb-4">
             {{-- MENU --}}
-            <div class="px-6 mb-2 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Menu</div>
-            <nav class="space-y-1 mb-6">
+            <div class="px-6 mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Menu</div>
+            <nav class="space-y-0.5 mb-4">
                 @foreach ($menuItems as $item)
                     @php $active = request()->routeIs($item['route']); @endphp
                     <a href="{{ route($item['route']) }}"
-                       class="relative flex items-center justify-between px-6 py-2.5 text-[13.5px] transition {{ $active ? 'font-bold text-ink-950' : 'font-medium text-ink-500 hover:text-ink-950' }}">
+                       class="relative flex items-center justify-between px-6 py-2 text-[13.5px] transition {{ $active ? 'font-bold text-ink-950' : 'font-medium text-ink-500 hover:text-ink-950' }}">
                         @if ($active)
-                            <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-7 rounded-r-full bg-brand-600"></span>
+                            <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-r-full bg-brand-600"></span>
                         @endif
                         <span class="flex items-center gap-3">
-                            <svg class="w-[18px] h-[18px] {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <svg class="w-[18px] h-[18px] shrink-0 {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
                             </svg>
                             {{ $item['label'] }}
@@ -91,8 +93,8 @@
             </nav>
 
             {{-- KONTEN & WEBSITE --}}
-            <div class="px-6 mb-2 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Konten & Website</div>
-            <nav class="space-y-0.5 mb-5">
+            <div class="px-6 mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Konten & Website</div>
+            <nav class="space-y-0.5 mb-4">
                 @foreach ($cmsItems as $item)
                     @php $active = request()->routeIs($item['route']); @endphp
                     <a href="{{ route($item['route']) }}"
@@ -100,7 +102,7 @@
                         @if ($active)
                             <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-r-full bg-brand-600"></span>
                         @endif
-                        <svg class="w-[17px] h-[17px] {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <svg class="w-[17px] h-[17px] shrink-0 {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
                         </svg>
                         {{ $item['label'] }}
@@ -109,8 +111,8 @@
             </nav>
 
             {{-- OPERASIONAL & KAS --}}
-            <div class="px-6 mb-2 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Operasional & Kas</div>
-            <nav class="space-y-0.5 mb-5">
+            <div class="px-6 mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Operasional & Kas</div>
+            <nav class="space-y-0.5 mb-4">
                 @foreach ($opsItems as $item)
                     @php $active = request()->routeIs($item['route']); @endphp
                     <a href="{{ route($item['route']) }}"
@@ -118,7 +120,7 @@
                         @if ($active)
                             <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-r-full bg-brand-600"></span>
                         @endif
-                        <svg class="w-[17px] h-[17px] {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <svg class="w-[17px] h-[17px] shrink-0 {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
                         </svg>
                         {{ $item['label'] }}
@@ -127,53 +129,56 @@
             </nav>
 
             {{-- GENERAL --}}
-            <div class="px-6 mb-2 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">General</div>
-            <nav class="space-y-1">
+            <div class="px-6 mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">General</div>
+            <nav class="space-y-0.5">
                 @foreach ($generalItems as $item)
                     @php $active = request()->routeIs($item['route']); @endphp
                     <a href="{{ route($item['route']) }}"
-                       class="relative flex items-center gap-3 px-6 py-2.5 text-[13.5px] transition {{ $active ? 'font-bold text-ink-950' : 'font-medium text-ink-500 hover:text-ink-950' }}">
+                       class="relative flex items-center gap-3 px-6 py-2 text-[13.5px] transition {{ $active ? 'font-bold text-ink-950' : 'font-medium text-ink-500 hover:text-ink-950' }}">
                         @if ($active)
-                            <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-7 rounded-r-full bg-brand-600"></span>
+                            <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-r-full bg-brand-600"></span>
                         @endif
-                        <svg class="w-[18px] h-[18px] {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <svg class="w-[18px] h-[18px] shrink-0 {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
                         </svg>
                         {{ $item['label'] }}
                     </a>
                 @endforeach
 
-                <a href="{{ route('landing') }}" class="flex items-center gap-3 px-6 py-2.5 text-[13.5px] font-medium text-ink-500 hover:text-ink-950 transition">
-                    <svg class="w-[18px] h-[18px] text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+                <a href="{{ route('landing') }}" class="flex items-center gap-3 px-6 py-2 text-[13.5px] font-medium text-ink-500 hover:text-ink-950 transition">
+                    <svg class="w-[18px] h-[18px] shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
                     Lihat Website
                 </a>
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="w-full flex items-center gap-3 px-6 py-2.5 text-[13.5px] font-medium text-ink-500 hover:text-rose-600 transition">
-                        <svg class="w-[18px] h-[18px] text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                    <button type="submit" class="w-full flex items-center gap-3 px-6 py-2 text-[13.5px] font-medium text-ink-500 hover:text-rose-600 transition">
+                        <svg class="w-[18px] h-[18px] shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                         Logout
                     </button>
                 </form>
             </nav>
-        </div>
 
-        {{-- Bottom Mobile App Card (Donezo Signature in Griyasoft Deep Blue) --}}
-        <div class="p-4">
-            <div class="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#071428] via-[#0E2854] to-[#1D5EFF] p-4 text-white shadow-lg">
-                <div class="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-brand-400/25 blur-xl pointer-events-none"></div>
-                <div class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center mb-3 text-xs font-extrabold">G</div>
-                <div class="text-sm font-bold leading-snug">Download our<br>Mobile App</div>
-                <p class="text-[10px] text-brand-100 mt-1">Absensi PKL GPS & Kamera</p>
-                <a href="{{ route('admin.work-schedules.index') }}" class="mt-3 block w-full text-center py-2 rounded-full bg-brand-600 hover:bg-brand-500 border border-white/15 text-xs font-semibold transition">
-                    Konfigurasi App
-                </a>
+            {{-- Bottom Mobile App Card (Compact inside scroll area so menu never feels cramped) --}}
+            <div class="px-4 pt-5">
+                <div class="relative overflow-hidden rounded-[18px] bg-gradient-to-br from-[#071428] via-[#0E2854] to-[#1D5EFF] p-3.5 text-white">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-xs font-extrabold shrink-0">G</div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold leading-tight">Mobile App PKL</div>
+                            <p class="text-[10px] text-brand-100 truncate">Absensi GPS & Kamera</p>
+                        </div>
+                    </div>
+                    <a href="https://github.com/fanajalh/absensimobile/releases/latest/download/griyasoft-pkl.apk" download class="mt-2.5 block w-full text-center py-1.5 rounded-full bg-brand-600 hover:bg-brand-500 border border-white/15 text-[11px] font-semibold transition">
+                        Download APK
+                    </a>
+                </div>
             </div>
         </div>
     </aside>
 
     {{-- Main Workspace --}}
-    <div class="print-full flex-1 ml-64 flex flex-col min-w-0">
+    <div class="print-full flex-1 ml-[264px] flex flex-col min-w-0">
         {{-- Top Search & User Bar (Donezo 1:1) --}}
         <header class="no-print sticky top-0 z-20 bg-[#F4F6FA]/90 backdrop-blur px-6 sm:px-8 py-4 flex items-center justify-between gap-4">
             <form method="GET" action="{{ route('admin.students.index') }}" class="relative w-full max-w-sm">
