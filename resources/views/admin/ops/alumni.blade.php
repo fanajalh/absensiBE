@@ -3,25 +3,26 @@
 @section('title', 'Data Alumni')
 
 @section('content')
-    <div class="flex flex-wrap items-end justify-between gap-4">
+    <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-extrabold text-ink-950 gs-display">Data Alumni PKL</h1>
-            <p class="text-xs text-ink-500 mt-0.5">Arsip siswa yang telah menyelesaikan program PKL di Griyasoft</p>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Master Data</span>
+            <h1 class="text-2xl font-black tracking-tight mt-1">Data Alumni PKL</h1>
+            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Arsip siswa yang telah menyelesaikan program PKL di Griyasoft</p>
         </div>
 
-        <form method="POST" action="{{ route('admin.alumni.graduate') }}" class="flex items-center gap-2">
+        <form method="POST" action="{{ route('admin.alumni.graduate') }}" class="flex flex-wrap items-center gap-2">
             @csrf
-            <select name="student_id" required class="px-3.5 py-2 text-xs">
-                <option value="">— Pilih Siswa Aktif untuk Diluluskan —</option>
+            <select name="student_id" required class="px-4 py-2.5 rounded-full bg-white text-[#121316] text-xs font-semibold">
+                <option value="">Pilih siswa aktif untuk diluluskan</option>
                 @foreach ($activeStudents as $st)
                     <option value="{{ $st->id }}">{{ $st->user?->name }} ({{ $st->school?->name ?? '-' }})</option>
                 @endforeach
             </select>
-            <x-ui.button type="submit" variant="primary" size="sm">Luluskan</x-ui.button>
+            <button type="submit" class="px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold cursor-pointer transition">Luluskan</button>
         </form>
-    </div>
+    </section>
 
-    <div class="bg-white rounded-bento border border-slate-200/80 overflow-x-auto">
+    <div class="bg-white rounded-[26px] overflow-x-auto">
         <table class="w-full text-left border-collapse text-sm">
             <thead>
                 <tr class="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400">
@@ -52,7 +53,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="py-10 text-center text-ink-500 text-xs">Belum ada data alumni. Gunakan dropdown di atas untuk meluluskan siswa aktif.</td></tr>
+                    <tr><td colspan="5"><x-ui.empty-state character="ready" title="Belum ada data alumni" subtitle="Gunakan dropdown di atas untuk meluluskan siswa aktif." size="w-28 h-28" /></td></tr>
                 @endforelse
             </tbody>
         </table>

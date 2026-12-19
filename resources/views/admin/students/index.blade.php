@@ -4,21 +4,22 @@
 @section('page_title', 'Data Siswa')
 
 @section('content')
-    {{-- Header Card --}}
-    <div class="bg-white rounded-2xl p-6 border border-slate-200/70 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    {{-- Electric Royal Blue Hero Header --}}
+    <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h2 class="text-2xl font-extrabold text-blue-600">Data Siswa PKL</h2>
-            <p class="text-sm text-slate-500 mt-0.5">Kelola pendaftaran, status approval, mentor, dan kehadiran hari ini</p>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Panel Admin</span>
+            <h2 class="text-2xl font-black tracking-tight mt-1">Data Siswa PKL</h2>
+            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Kelola pendaftaran, status approval, mentor, dan kehadiran hari ini</p>
         </div>
         <button onclick="document.getElementById('modalTambahSiswa').classList.remove('hidden')"
-                class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition">
+                class="px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition cursor-pointer">
             + Tambah Siswa
         </button>
-    </div>
+    </section>
 
     {{-- Tabs & Search --}}
     <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200/70 shadow-sm gap-1">
+        <div class="inline-flex bg-white p-1.5 rounded-full gap-1">
             @php
                 $tabs = [
                     'all' => 'Semua Siswa',
@@ -29,7 +30,7 @@
             @endphp
             @foreach ($tabs as $key => $label)
                 <a href="{{ route('admin.students.index', ['tab' => $key, 'search' => $search]) }}"
-                   class="px-4 py-2 rounded-xl text-xs font-semibold transition {{ $tab === $key ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50' }}">
+                   class="px-4 py-2 rounded-full text-xs font-extrabold transition {{ $tab === $key ? 'bg-[#121316] text-[#C8FF3E]' : 'text-[#475569] hover:text-[#121316]' }}">
                     {{ $label }}
                 </a>
             @endforeach
@@ -38,13 +39,13 @@
         <form method="GET" action="{{ route('admin.students.index') }}" class="flex gap-2">
             <input type="hidden" name="tab" value="{{ $tab }}">
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama, email, sekolah..."
-                   class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm w-64 focus:border-blue-500 outline-none">
-            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900">Cari</button>
+                   class="px-4 py-2.5 rounded-full bg-white text-sm font-semibold w-64 focus:outline-none focus:ring-2 focus:ring-[#0A74FF]">
+            <button type="submit" class="px-5 py-2.5 rounded-full bg-[#121316] hover:bg-[#23262E] text-[#C8FF3E] text-xs font-extrabold cursor-pointer transition">Cari</button>
         </form>
     </div>
 
     {{-- Table --}}
-    <div class="bg-white rounded-2xl border border-slate-200/70 shadow-sm overflow-x-auto">
+    <div class="bg-white rounded-[26px] overflow-x-auto">
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -82,29 +83,72 @@
                             <div class="text-[11px] font-semibold text-blue-600 uppercase">{{ $student->major?->name ?? '-' }}</div>
                             <div class="flex items-center gap-1.5 mt-1.5">
                                 @if ($student->has_laptop)
-                                    <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold">💻 LAPTOP</span>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold">
+                                        <x-ui.icon name="laptop" class="w-3 h-3" />
+                                        <span>LAPTOP</span>
+                                    </span>
                                 @endif
                                 @if ($student->is_boarding)
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">🏠 KOS</span>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">
+                                        <x-ui.icon name="home" class="w-3 h-3" />
+                                        <span>KOS</span>
+                                    </span>
                                 @endif
                             </div>
                         </td>
                         <td class="py-4 px-4 text-center">
+                            @php
+                                $fallbackAvatar = str_contains(strtoupper((string) ($student->gender ?? '')), 'PEREMPUAN')
+                                    ? '/images/avatars/female_1.svg'
+                                    : '/images/avatars/male_1.svg';
+                            @endphp
                             @if ($today && $today->check_in_at)
-                                <div class="inline-flex flex-col items-center">
-                                    <div class="relative">
-                                        @if ($today->check_in_photo_url)
-                                            <img src="{{ $today->check_in_photo_url }}" alt="Selfie" class="w-11 h-11 rounded-full object-cover border-2 border-blue-500">
-                                        @else
-                                            <div class="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs border-2 border-emerald-400">
-                                                {{ $today->check_in_at->format('H:i') }}
-                                            </div>
-                                        @endif
-                                        <span class="absolute -top-1 -right-2 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white {{ $today->check_out_at ? 'bg-emerald-600' : 'bg-blue-600' }}">
-                                            {{ $today->check_out_at ? 'OUT' : 'IN' }}
-                                        </span>
+                                <div class="inline-flex items-center justify-center gap-3">
+                                    {{-- Foto & Jam Masuk (IN) --}}
+                                    <div class="inline-flex flex-col items-center">
+                                        <div class="relative">
+                                            @if ($today->check_in_photo_url)
+                                                <button type="button"
+                                                        onclick="openPhotoModal('{{ e($today->check_in_photo_url) }}', 'Foto Absen Masuk — {{ e($student->user?->name ?? 'Siswa') }}', '{{ $today->check_in_at->format('H:i') }} WIB · {{ $today->check_in_distance ?? 0 }}m dari kantor')"
+                                                        class="group block w-11 h-11 rounded-full overflow-hidden border-2 border-[#C8FF3E] bg-[#F3F6FB] cursor-pointer"
+                                                        title="Klik untuk perbesar foto masuk">
+                                                    <img src="{{ $today->check_in_photo_url }}" alt="Foto Masuk" class="w-full h-full object-cover group-hover:scale-110 transition">
+                                                </button>
+                                            @else
+                                                <img src="{{ $fallbackAvatar }}" alt="Belum ada foto selfie"
+                                                     title="Belum ada foto selfie (data tanpa foto)"
+                                                     class="w-11 h-11 rounded-full object-cover border-2 border-[#0A74FF] bg-[#EAF2FF]">
+                                            @endif
+                                            <span class="absolute -top-1 -right-2 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white bg-[#0A74FF] pointer-events-none">
+                                                IN
+                                            </span>
+                                        </div>
+                                        <span class="text-[10px] font-bold text-[#475569] mt-1 gs-tabular">{{ $today->check_in_at->format('H:i') }}</span>
                                     </div>
-                                    <span class="text-[10px] text-slate-500 mt-1">{{ $today->check_in_at->format('H:i') }}</span>
+
+                                    {{-- Foto & Jam Pulang (OUT) --}}
+                                    @if ($today->check_out_at)
+                                        <div class="inline-flex flex-col items-center">
+                                            <div class="relative">
+                                                @if ($today->check_out_photo_url)
+                                                    <button type="button"
+                                                            onclick="openPhotoModal('{{ e($today->check_out_photo_url) }}', 'Foto Absen Pulang — {{ e($student->user?->name ?? 'Siswa') }}', '{{ $today->check_out_at->format('H:i') }} WIB · {{ $today->check_out_distance ?? 0 }}m dari kantor')"
+                                                            class="group block w-11 h-11 rounded-full overflow-hidden border-2 border-[#C8FF3E] bg-[#F3F6FB] cursor-pointer"
+                                                            title="Klik untuk perbesar foto pulang">
+                                                        <img src="{{ $today->check_out_photo_url }}" alt="Foto Pulang" class="w-full h-full object-cover group-hover:scale-110 transition">
+                                                    </button>
+                                                @else
+                                                    <img src="{{ $fallbackAvatar }}" alt="Belum ada foto selfie pulang"
+                                                         title="Belum ada foto selfie pulang"
+                                                         class="w-11 h-11 rounded-full object-cover border-2 border-[#059669] bg-[#ECFDF5]">
+                                                @endif
+                                                <span class="absolute -top-1 -right-2 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-[#121316] bg-[#C8FF3E] pointer-events-none">
+                                                    OUT
+                                                </span>
+                                            </div>
+                                            <span class="text-[10px] font-bold text-[#475569] mt-1 gs-tabular">{{ $today->check_out_at->format('H:i') }}</span>
+                                        </div>
+                                    @endif
                                 </div>
                             @elseif ($today && in_array($today->status, ['IZIN', 'SAKIT']))
                                 <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold">{{ $today->status }}</span>
@@ -119,38 +163,43 @@
                         </td>
                         <td class="py-4 px-6">
                             <div class="flex flex-col items-end gap-2">
-                                <div class="flex items-center gap-1.5">
+                                <div class="flex items-center justify-end gap-2 w-full">
                                     @if ($student->status !== 'APPROVED')
                                         <form method="POST" action="{{ route('admin.students.status', $student) }}">
                                             @csrf @method('PATCH')
                                             <input type="hidden" name="status" value="APPROVED">
-                                            <button class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold">Approve</button>
+                                            <button class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold transition cursor-pointer">
+                                                <x-ui.icon name="check" class="w-3.5 h-3.5" strokeWidth="2.4" />
+                                                <span>Approve</span>
+                                            </button>
                                         </form>
                                     @endif
+                                    <form method="POST" action="{{ route('admin.students.mentor', $student) }}" class="inline-flex items-center gap-1.5 bg-[#F8F9FC] px-2 py-1 rounded-xl border border-slate-200/80">
+                                        @csrf @method('PATCH')
+                                        <select name="mentor_id" aria-label="Pilih mentor"
+                                                class="text-xs font-medium text-ink-800 bg-transparent border-0 focus:outline-none w-36 truncate cursor-pointer">
+                                            <option value="">Pilih mentor</option>
+                                            @foreach ($mentors as $m)
+                                                <option value="{{ $m->id }}" @selected($student->mentor_id === $m->id)>{{ $m->name }}</option>
+                                            @endforeach
+                                        </select>
+                                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold shrink-0 transition cursor-pointer">Ubah</button>
+                                    </form>
                                     <form method="POST" action="{{ route('admin.students.destroy', $student) }}" onsubmit="return confirm('Hapus siswa ini?')">
                                         @csrf @method('DELETE')
-                                        <button class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100" title="Hapus">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        <button class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition cursor-pointer" title="Hapus">
+                                            <x-ui.icon name="trash" class="w-4 h-4" />
                                         </button>
                                     </form>
                                 </div>
-                                <form method="POST" action="{{ route('admin.students.mentor', $student) }}" class="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-200/70">
-                                    @csrf @method('PATCH')
-                                    <span class="text-[10px] font-bold text-slate-400 uppercase pl-1">Mentor:</span>
-                                    <select name="mentor_id" class="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[140px]">
-                                        <option value="">— Pilih —</option>
-                                        @foreach ($mentors as $m)
-                                            <option value="{{ $m->id }}" @selected($student->mentor_id === $m->id)>{{ $m->name }}</option>
-                                        @endforeach
-                                    </select>
-                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold">UBAH</button>
-                                </form>
                             </div>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="py-10 text-center text-slate-400 text-sm">Belum ada data siswa PKL.</td>
+                        <td colspan="5">
+                            <x-ui.empty-state character="register_profile" title="Belum ada data siswa PKL" subtitle="Tambahkan siswa baru atau tunggu pendaftaran dari aplikasi mobile." size="w-28 h-28" />
+                        </td>
                     </tr>
                 @endforelse
             </tbody>
@@ -161,7 +210,7 @@
 
     {{-- Modal Tambah Siswa --}}
     <div id="modalTambahSiswa" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-lg max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-bold text-slate-900">Tambah Siswa PKL</h3>
                 <button onclick="document.getElementById('modalTambahSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
@@ -191,7 +240,7 @@
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Asal Sekolah</label>
                         <select name="school_id" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                            <option value="">— Pilih Sekolah —</option>
+                            <option value="">Pilih sekolah</option>
                             @foreach ($schools as $sc)
                                 <option value="{{ $sc->id }}">{{ $sc->name }}</option>
                             @endforeach
@@ -200,7 +249,7 @@
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Program Keahlian</label>
                         <select name="major_id" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                            <option value="">— Pilih Jurusan —</option>
+                            <option value="">Pilih jurusan</option>
                             @foreach ($majors as $mj)
                                 <option value="{{ $mj->id }}">{{ $mj->name }}</option>
                             @endforeach
@@ -209,7 +258,7 @@
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Mentor</label>
                         <select name="mentor_id" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                            <option value="">— Pilih Mentor —</option>
+                            <option value="">Pilih mentor</option>
                             @foreach ($mentors as $mt)
                                 <option value="{{ $mt->id }}">{{ $mt->name }}</option>
                             @endforeach
@@ -246,4 +295,41 @@
             </form>
         </div>
     </div>
+
+    {{-- Modal Preview Foto Masuk / Pulang --}}
+    <div id="photoPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4" onclick="closePhotoModal()">
+        <div class="bg-white rounded-[24px] max-w-md w-full p-5 shadow-lg space-y-3" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 id="photoModalTitle" class="text-sm font-extrabold text-ink-950">Foto Presensi</h3>
+                    <p id="photoModalMeta" class="text-xs text-ink-500 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closePhotoModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-ink-700 font-bold flex items-center justify-center cursor-pointer">&times;</button>
+            </div>
+            <div class="rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80">
+                <img id="photoModalImg" src="" alt="Foto Presensi" class="w-full max-h-[65vh] object-contain mx-auto">
+            </div>
+            <div class="flex items-center justify-end gap-2">
+                <a id="photoModalLink" href="#" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition">
+                    <span>Buka Tab Baru</span>
+                    <x-ui.icon name="arrow-up-right" class="w-3.5 h-3.5" />
+                </a>
+                <button type="button" onclick="closePhotoModal()" class="px-4 py-2 rounded-full bg-ink-950 text-white text-xs font-bold cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openPhotoModal(url, title, meta) {
+            document.getElementById('photoModalImg').src = url;
+            document.getElementById('photoModalTitle').textContent = title;
+            document.getElementById('photoModalMeta').textContent = meta;
+            document.getElementById('photoModalLink').href = url;
+            document.getElementById('photoPreviewModal').classList.remove('hidden');
+        }
+        function closePhotoModal() {
+            document.getElementById('photoPreviewModal').classList.add('hidden');
+            document.getElementById('photoModalImg').src = '';
+        }
+    </script>
 @endsection

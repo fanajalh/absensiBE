@@ -16,160 +16,307 @@
                 transparent 8px
             );
         }
+        /* Custom SVG chevron icon & styled <option> fallback for native <select> */
+        select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.65rem center;
+            background-size: 0.95rem 0.95rem;
+            padding-right: 2.1rem !important;
+        }
+        select option {
+            background-color: #FFFFFF;
+            color: #0F172A;
+            font-weight: 500;
+            padding: 8px 12px;
+        }
+        select option:checked {
+            background-color: #EFF6FF;
+            color: #1D5EFF;
+            font-weight: 700;
+        }
+        .gs-select-menu {
+            position: fixed;
+            z-index: 9999;
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 16px;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+            padding: 6px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+        .gs-select-option {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            text-align: left;
+            padding: 8px 11px;
+            border-radius: 10px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            transition: background-color 0.12s ease, color 0.12s ease;
+        }
+        .gs-select-option:hover {
+            background-color: #F1F5F9;
+            color: #0F172A;
+        }
+        .gs-select-option.is-selected {
+            background-color: #EFF6FF;
+            color: #1D5EFF;
+            font-weight: 700;
+        }
+        input[type="file"] {
+            width: 100%;
+            font-size: 12px;
+            color: #64748B;
+            padding: 6px;
+            border-radius: 12px;
+            border: 1px dashed #CBD5E1;
+            background-color: #F8F9FC;
+            cursor: pointer;
+        }
+        input[type="file"]::file-selector-button {
+            margin-right: 10px;
+            border: 0;
+            border-radius: 9999px;
+            padding: 6px 14px;
+            background-color: #EFF6FF;
+            color: #1D5EFF;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        input[type="file"]::file-selector-button:hover {
+            background-color: #DBEAFE;
+        }
+        /* Minimizable Floating Sidebar */
+        .gs-sidebar { transition: width 0.2s cubic-bezier(.4,0,.2,1); }
+        .gs-main { transition: margin-left 0.2s cubic-bezier(.4,0,.2,1); }
+        .gs-sb-toggle svg { transition: transform 0.2s ease; }
+        body.gs-sb-collapsed .gs-sidebar { width: 76px; }
+        body.gs-sb-collapsed .gs-main { margin-left: 108px; }
+        body.gs-sb-collapsed .gs-sb-toggle svg { transform: rotate(180deg); }
+        body.gs-sb-collapsed .gs-sb-hide { display: none !important; }
+        body.gs-sb-collapsed .gs-sb-header { justify-content: center; padding-left: 0; padding-right: 0; }
+        body.gs-sb-collapsed .gs-sb-item { justify-content: center; padding-left: 0; padding-right: 0; }
+        body.gs-sb-collapsed .gs-sb-item > span { gap: 0; }
+        body.gs-sb-collapsed .gs-sb-details > summary { justify-content: center; padding-left: 0; padding-right: 0; }
+        body.gs-sb-collapsed .gs-sb-details > summary > span { gap: 0; }
+        body.gs-sb-collapsed .gs-sb-details > div { display: none !important; }
     </style>
 </head>
 <body class="text-ink-950 antialiased">
 @php
     $user = auth()->user();
+    $isMentor = $user?->isMentor() ?? false;
     $initial = strtoupper(substr($user?->name ?? 'A', 0, 1));
-    $studentCount = \App\Models\Student::query()->count();
+    $studentCount = $isMentor
+        ? \App\Models\Student::query()->whereHas('mentor', fn ($q) => $q->where('user_id', $user->id)->orWhere('email', $user->email))->count()
+        : \App\Models\Student::query()->count();
 
-    $menuItems = [
+    $mentorMenuItems = [
+        ['route' => 'mentor.dashboard', 'label' => 'Dashboard Mentor', 'icon' => 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
+        ['route' => 'mentor.students.index', 'label' => 'Siswa Bimbingan', 'badge' => $studentCount, 'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'],
+        ['route' => 'mentor.attendances.index', 'label' => 'Absensi Siswa', 'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
+        ['route' => 'mentor.journals.index', 'label' => 'Jurnal Harian', 'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+    ];
+
+    $coreItems = [
         ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
+        ['route' => 'admin.analytics', 'label' => 'Analitik Lengkap', 'icon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
         ['route' => 'admin.students.index', 'label' => 'Data Siswa PKL', 'badge' => $studentCount, 'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'],
-        ['route' => 'admin.students.recap', 'label' => 'Rekap Peserta', 'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
         ['route' => 'admin.attendances.index', 'label' => 'Rekap Absensi', 'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
-        ['route' => 'admin.mentors.index', 'label' => 'Kelola Mentor', 'icon' => 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197'],
-        ['route' => 'admin.schools.index', 'label' => 'Kelola Sekolah', 'icon' => 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5'],
-        ['route' => 'admin.majors.index', 'label' => 'Program Keahlian', 'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
-        ['route' => 'admin.alumni.index', 'label' => 'Data Alumni', 'icon' => 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z'],
+        ['route' => 'admin.students.recap', 'label' => 'Rekap Peserta', 'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
     ];
 
-    $cmsItems = [
-        ['route' => 'admin.articles.index', 'label' => 'Kelola Berita', 'icon' => 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2'],
-        ['route' => 'admin.products.index', 'label' => 'Kelola Produk', 'icon' => 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z'],
-        ['route' => 'admin.galleries.index', 'label' => 'Kelola Galeri', 'icon' => 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'],
-        ['route' => 'admin.testimonials.index', 'label' => 'Kelola Testimoni', 'icon' => 'M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z'],
-        ['route' => 'admin.messages.index', 'label' => 'Pesan Masuk', 'icon' => 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
-    ];
-
-    $opsItems = [
-        ['route' => 'admin.projects.index', 'label' => 'Data Proyek', 'icon' => 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z'],
-        ['route' => 'admin.payments.index', 'label' => 'Pembayaran Siswa', 'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2'],
-        ['route' => 'admin.cashbooks.index', 'label' => 'Pembukuan Kas', 'icon' => 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1'],
-    ];
-
-    $generalItems = [
-        ['route' => 'admin.work-schedules.index', 'label' => 'Jam Kerja & GPS', 'icon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'],
-        ['route' => 'admin.users.index', 'label' => 'Manajemen User', 'icon' => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'],
+    $dropdownGroups = [
+        [
+            'title' => 'Master Data',
+            'icon' => 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10',
+            'items' => [
+                ['route' => 'admin.mentors.index', 'label' => 'Kelola Mentor'],
+                ['route' => 'admin.schools.index', 'label' => 'Kelola Sekolah'],
+                ['route' => 'admin.majors.index', 'label' => 'Program Keahlian'],
+                ['route' => 'admin.alumni.index', 'label' => 'Data Alumni'],
+            ],
+        ],
+        [
+            'title' => 'Operasional & Kas',
+            'icon' => 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1',
+            'items' => [
+                ['route' => 'admin.projects.index', 'label' => 'Data Proyek'],
+                ['route' => 'admin.payments.index', 'label' => 'Pembayaran Siswa'],
+                ['route' => 'admin.cashbooks.index', 'label' => 'Pembukuan Kas'],
+            ],
+        ],
+        [
+            'title' => 'Konten Website',
+            'icon' => 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2',
+            'items' => [
+                ['route' => 'admin.articles.index', 'label' => 'Berita'],
+                ['route' => 'admin.products.index', 'label' => 'Produk'],
+                ['route' => 'admin.galleries.index', 'label' => 'Galeri'],
+                ['route' => 'admin.testimonials.index', 'label' => 'Testimoni'],
+                ['route' => 'admin.messages.index', 'label' => 'Pesan Masuk'],
+            ],
+        ],
+        [
+            'title' => 'Pengaturan',
+            'icon' => 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z',
+            'items' => [
+                ['route' => 'admin.work-schedules.index', 'label' => 'Jam Kerja & GPS'],
+                ['route' => 'admin.users.index', 'label' => 'Manajemen User'],
+            ],
+        ],
     ];
 @endphp
 
-<div class="min-h-screen flex bg-[#F4F6FA]">
-    {{-- Light Clean Sidebar (Donezo 1:1 in Griyasoft Blue) --}}
-    <aside class="no-print fixed inset-y-0 left-0 z-30 w-[264px] bg-[#F8F9FC] border-r border-slate-200/70 flex flex-col">
-        <div class="shrink-0 px-6 pt-5 pb-4">
-            {{-- Brand --}}
-            <a href="{{ route('landing') }}" class="flex items-center gap-2.5 group">
-                <div class="w-9 h-9 rounded-full bg-brand-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm shadow-brand-600/30">
-                    G
+<div class="min-h-screen flex bg-[#F3F6FB]">
+    <script>
+        if (localStorage.getItem('gs_sidebar_collapsed') === '1') {
+            document.body.classList.add('gs-sb-collapsed');
+        }
+        function toggleGsSidebar() {
+            const collapsed = document.body.classList.toggle('gs-sb-collapsed');
+            localStorage.setItem('gs_sidebar_collapsed', collapsed ? '1' : '0');
+        }
+    </script>
+    {{-- Floating Jet-Black Pill-Dock Sidebar (Minimizable) --}}
+    <aside class="gs-sidebar no-print fixed top-4 bottom-4 left-4 z-30 w-[248px] bg-[#121316] rounded-[30px] flex flex-col text-white">
+        {{-- Minimize / Expand Edge Toggle Button --}}
+        <button type="button" onclick="toggleGsSidebar()" title="Minimize / Expand Sidebar"
+                class="gs-sb-toggle absolute -right-3 top-7 z-40 w-7 h-7 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] border-2 border-[#121316] flex items-center justify-center cursor-pointer transition active:scale-90">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+        </button>
+
+        <div class="gs-sb-header shrink-0 px-5 pt-5 pb-4 flex items-center justify-between">
+            <a href="{{ route('landing') }}" class="flex items-center gap-2.5" title="Griyasoft">
+                <div class="w-9 h-9 rounded-full bg-white border-[2px] border-[#C8FF3E] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                    <img src="{{ asset('images/logo-icon.png') }}" alt="Griyasoft" class="w-full h-full object-contain">
                 </div>
-                <span class="font-extrabold text-lg text-ink-950 tracking-tight group-hover:text-brand-600 transition">Griyasoft</span>
+                <span class="gs-sb-hide font-black text-[17px] text-white tracking-tight">Griyasoft</span>
             </a>
+            <span class="gs-sb-hide px-2.5 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase {{ $isMentor ? 'bg-[#0A74FF] text-white' : 'bg-[#C8FF3E] text-[#121316]' }}">
+                {{ $isMentor ? 'Mentor' : 'Admin' }}
+            </span>
         </div>
 
-        <div class="flex-1 min-h-0 overflow-y-auto px-0 pb-4">
-            {{-- MENU --}}
-            <div class="px-6 mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Menu</div>
-            <nav class="space-y-0.5 mb-4">
-                @foreach ($menuItems as $item)
-                    @php $active = request()->routeIs($item['route']); @endphp
-                    <a href="{{ route($item['route']) }}"
-                       class="relative flex items-center justify-between px-6 py-2 text-[13.5px] transition {{ $active ? 'font-bold text-ink-950' : 'font-medium text-ink-500 hover:text-ink-950' }}">
-                        @if ($active)
-                            <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-r-full bg-brand-600"></span>
-                        @endif
-                        <span class="flex items-center gap-3">
-                            <svg class="w-[18px] h-[18px] shrink-0 {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
-                            </svg>
-                            {{ $item['label'] }}
-                        </span>
-                        @if (!empty($item['badge']))
-                            <span class="px-2 py-0.5 rounded-md bg-ink-950 text-white text-[10px] font-bold gs-tabular">{{ $item['badge'] }}</span>
-                        @endif
-                    </a>
-                @endforeach
-            </nav>
+        <div class="flex-1 min-h-0 overflow-y-auto px-3 pb-3">
+            @if ($isMentor)
+                {{-- MENTOR MENU --}}
+                <div class="gs-sb-hide px-3 mb-2 text-[9.5px] font-bold tracking-[0.16em] text-white/40 uppercase">Panel Mentor</div>
+                <nav class="space-y-1 mb-4">
+                    @foreach ($mentorMenuItems as $item)
+                        @php $active = request()->routeIs($item['route']); @endphp
+                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}"
+                           class="gs-sb-item flex items-center justify-between px-4 py-2.5 rounded-full text-[13px] transition {{ $active ? 'bg-[#C8FF3E] text-[#121316] font-extrabold' : 'font-semibold text-white/75 hover:bg-[#23262E] hover:text-white' }}">
+                            <span class="flex items-center gap-3">
+                                <svg class="w-[18px] h-[18px] shrink-0 {{ $active ? 'text-[#121316]' : 'text-white/65' }}" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
+                                </svg>
+                                <span class="gs-sb-hide">{{ $item['label'] }}</span>
+                            </span>
+                            @if (!empty($item['badge']))
+                                <span class="gs-sb-hide px-2 py-0.5 rounded-full text-[10px] font-extrabold gs-tabular {{ $active ? 'bg-[#121316] text-[#C8FF3E]' : 'bg-[#0A74FF] text-white' }}">{{ $item['badge'] }}</span>
+                            @endif
+                        </a>
+                    @endforeach
+                </nav>
+            @else
+                {{-- ADMIN CORE MENU --}}
+                <div class="gs-sb-hide px-3 mb-2 text-[9.5px] font-bold tracking-[0.16em] text-white/40 uppercase">Menu Utama</div>
+                <nav class="space-y-1 mb-4">
+                    @foreach ($coreItems as $item)
+                        @php $active = request()->routeIs($item['route']); @endphp
+                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}"
+                           class="gs-sb-item flex items-center justify-between px-4 py-2.5 rounded-full text-[13px] transition {{ $active ? 'bg-[#C8FF3E] text-[#121316] font-extrabold' : 'font-semibold text-white/75 hover:bg-[#23262E] hover:text-white' }}">
+                            <span class="flex items-center gap-3">
+                                <svg class="w-[18px] h-[18px] shrink-0 {{ $active ? 'text-[#121316]' : 'text-white/65' }}" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
+                                </svg>
+                                <span class="gs-sb-hide">{{ $item['label'] }}</span>
+                            </span>
+                            @if (!empty($item['badge']))
+                                <span class="gs-sb-hide px-2 py-0.5 rounded-full text-[10px] font-extrabold gs-tabular {{ $active ? 'bg-[#121316] text-[#C8FF3E]' : 'bg-[#0A74FF] text-white' }}">{{ $item['badge'] }}</span>
+                            @endif
+                        </a>
+                    @endforeach
+                </nav>
 
-            {{-- KONTEN & WEBSITE --}}
-            <div class="px-6 mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Konten & Website</div>
-            <nav class="space-y-0.5 mb-4">
-                @foreach ($cmsItems as $item)
-                    @php $active = request()->routeIs($item['route']); @endphp
-                    <a href="{{ route($item['route']) }}"
-                       class="relative flex items-center gap-3 px-6 py-2 text-[13px] transition {{ $active ? 'font-bold text-ink-950' : 'font-medium text-ink-500 hover:text-ink-950' }}">
-                        @if ($active)
-                            <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-r-full bg-brand-600"></span>
-                        @endif
-                        <svg class="w-[17px] h-[17px] shrink-0 {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
-                        </svg>
-                        {{ $item['label'] }}
-                    </a>
-                @endforeach
-            </nav>
+                {{-- COLLAPSIBLE GROUPS --}}
+                <div class="gs-sb-hide px-3 mb-2 text-[9.5px] font-bold tracking-[0.16em] text-white/40 uppercase">Kelola Lainnya</div>
+                <div class="space-y-1 mb-4">
+                    @foreach ($dropdownGroups as $group)
+                        @php
+                            $groupActive = collect($group['items'])->contains(fn ($sub) => request()->routeIs($sub['route']));
+                        @endphp
+                        <details class="gs-sb-details group rounded-2xl {{ $groupActive ? 'bg-[#23262E]' : '' }}" {{ $groupActive ? 'open' : '' }}>
+                            <summary title="{{ $group['title'] }}" class="list-none cursor-pointer flex items-center justify-between px-4 py-2 rounded-full text-[12.5px] transition {{ $groupActive ? 'font-extrabold text-[#C8FF3E]' : 'font-semibold text-white/75 hover:bg-[#23262E] hover:text-white' }}">
+                                <span class="flex items-center gap-3">
+                                    <svg class="w-[17px] h-[17px] shrink-0 {{ $groupActive ? 'text-[#C8FF3E]' : 'text-white/60' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="{{ $group['icon'] }}"/>
+                                    </svg>
+                                    <span class="gs-sb-hide">{{ $group['title'] }}</span>
+                                </span>
+                                <svg class="gs-sb-hide w-3.5 h-3.5 opacity-60 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </summary>
+                            <div class="mt-0.5 space-y-0.5 px-3 pb-2">
+                                @foreach ($group['items'] as $sub)
+                                    @php $subActive = request()->routeIs($sub['route']); @endphp
+                                    <a href="{{ route($sub['route']) }}"
+                                       class="block px-3.5 py-1.5 rounded-full text-[12px] transition {{ $subActive ? 'font-extrabold bg-[#C8FF3E] text-[#121316]' : 'font-medium text-white/70 hover:text-white hover:bg-white/10' }}">
+                                        {{ $sub['label'] }}
+                                    </a>
+                                @endforeach
+                            </div>
+                        </details>
+                    @endforeach
+                </div>
+            @endif
 
-            {{-- OPERASIONAL & KAS --}}
-            <div class="px-6 mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">Operasional & Kas</div>
-            <nav class="space-y-0.5 mb-4">
-                @foreach ($opsItems as $item)
-                    @php $active = request()->routeIs($item['route']); @endphp
-                    <a href="{{ route($item['route']) }}"
-                       class="relative flex items-center gap-3 px-6 py-2 text-[13px] transition {{ $active ? 'font-bold text-ink-950' : 'font-medium text-ink-500 hover:text-ink-950' }}">
-                        @if ($active)
-                            <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-r-full bg-brand-600"></span>
-                        @endif
-                        <svg class="w-[17px] h-[17px] shrink-0 {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
-                        </svg>
-                        {{ $item['label'] }}
-                    </a>
-                @endforeach
-            </nav>
-
-            {{-- GENERAL --}}
-            <div class="px-6 mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">General</div>
-            <nav class="space-y-0.5">
-                @foreach ($generalItems as $item)
-                    @php $active = request()->routeIs($item['route']); @endphp
-                    <a href="{{ route($item['route']) }}"
-                       class="relative flex items-center gap-3 px-6 py-2 text-[13.5px] transition {{ $active ? 'font-bold text-ink-950' : 'font-medium text-ink-500 hover:text-ink-950' }}">
-                        @if ($active)
-                            <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-r-full bg-brand-600"></span>
-                        @endif
-                        <svg class="w-[18px] h-[18px] shrink-0 {{ $active ? 'text-brand-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
-                        </svg>
-                        {{ $item['label'] }}
-                    </a>
-                @endforeach
-
-                <a href="{{ route('landing') }}" class="flex items-center gap-3 px-6 py-2 text-[13.5px] font-medium text-ink-500 hover:text-ink-950 transition">
-                    <svg class="w-[18px] h-[18px] shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
-                    Lihat Website
+            {{-- ACCOUNT & LINKS --}}
+            <div class="gs-sb-hide px-3 mb-2 text-[9.5px] font-bold tracking-[0.16em] text-white/40 uppercase">Akun</div>
+            <nav class="space-y-1">
+                <a href="{{ route('landing') }}" title="Lihat Website" class="gs-sb-item flex items-center gap-3 px-4 py-2 rounded-full text-[13px] font-semibold text-white/75 hover:bg-[#23262E] hover:text-white transition">
+                    <svg class="w-[18px] h-[18px] shrink-0 text-white/60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+                    <span class="gs-sb-hide">Lihat Website</span>
                 </a>
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="w-full flex items-center gap-3 px-6 py-2 text-[13.5px] font-medium text-ink-500 hover:text-rose-600 transition">
-                        <svg class="w-[18px] h-[18px] shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-                        Logout
+                    <button type="submit" title="Logout" class="gs-sb-item w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-[13px] font-extrabold bg-[#E11D48] hover:bg-[#BE123C] text-white transition cursor-pointer">
+                        <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                        <span class="gs-sb-hide">Logout</span>
                     </button>
                 </form>
             </nav>
 
-            {{-- Bottom Mobile App Card (Compact inside scroll area so menu never feels cramped) --}}
-            <div class="px-4 pt-5">
-                <div class="relative overflow-hidden rounded-[18px] bg-gradient-to-br from-[#071428] via-[#0E2854] to-[#1D5EFF] p-3.5 text-white">
+            {{-- Bottom Mobile App Card --}}
+            <div class="gs-sb-hide pt-4 px-1">
+                <div class="rounded-[22px] bg-[#0A74FF] p-3.5 text-white">
                     <div class="flex items-center gap-2.5">
-                        <div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-xs font-extrabold shrink-0">G</div>
+                        <div class="w-8 h-8 rounded-full bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                            <img src="{{ asset('images/logo-icon.png') }}" alt="Griyasoft" class="w-full h-full object-contain">
+                        </div>
                         <div class="min-w-0">
-                            <div class="text-xs font-bold leading-tight">Mobile App PKL</div>
-                            <p class="text-[10px] text-brand-100 truncate">Absensi GPS & Kamera</p>
+                            <div class="text-xs font-extrabold leading-tight">Mobile App PKL</div>
+                            <p class="text-[10px] text-[#EAF2FF] truncate">Absensi GPS & Kamera</p>
                         </div>
                     </div>
-                    <a href="https://github.com/fanajalh/absensimobile/releases/latest/download/griyasoft-pkl.apk" download class="mt-2.5 block w-full text-center py-1.5 rounded-full bg-brand-600 hover:bg-brand-500 border border-white/15 text-[11px] font-semibold transition">
+                    <a href="https://github.com/fanajalh/absensimobile/releases/latest/download/griyasoft-pkl.apk" download class="mt-2.5 block w-full text-center py-1.5 rounded-full bg-[#C8FF3E] hover:brightness-95 text-[#121316] text-[11px] font-extrabold transition">
                         Download APK
                     </a>
                 </div>
@@ -178,25 +325,28 @@
     </aside>
 
     {{-- Main Workspace --}}
-    <div class="print-full flex-1 ml-[264px] flex flex-col min-w-0">
-        {{-- Top Search & User Bar (Donezo 1:1) --}}
-        <header class="no-print sticky top-0 z-20 bg-[#F4F6FA]/90 backdrop-blur px-6 sm:px-8 py-4 flex items-center justify-between gap-4">
-            <form method="GET" action="{{ route('admin.students.index') }}" class="relative w-full max-w-sm">
+    <div class="gs-main print-full flex-1 ml-[280px] flex flex-col min-w-0">
+        {{-- Top Search & User Bar --}}
+        <header class="no-print sticky top-0 z-20 bg-[#F3F6FB]/90 backdrop-blur px-6 sm:px-8 py-4 flex items-center justify-between gap-4">
+            <form method="GET" action="{{ $isMentor ? route('mentor.students.index') : route('admin.students.index') }}" class="relative w-full max-w-sm">
                 <svg class="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa PKL atau sekolah..."
-                       class="w-full pl-10 pr-14 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-medium text-ink-950 placeholder:text-slate-400 focus:border-brand-500 outline-none shadow-sm">
-                <span class="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500">⌘ F</span>
+                       class="w-full pl-10 pr-14 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-medium text-ink-950 placeholder:text-slate-400 focus:border-brand-500 outline-none">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500">
+                    <x-ui.icon name="command" class="w-2.5 h-2.5" />
+                    <span>F</span>
+                </span>
             </form>
 
             <div class="flex items-center gap-3">
-                <a href="{{ route('admin.students.recap') }}" title="Rekap Peserta" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 hover:border-brand-300 flex items-center justify-center text-ink-700 shadow-sm transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <a href="{{ $isMentor ? route('mentor.journals.index') : route('admin.analytics') }}" title="{{ $isMentor ? 'Jurnal Harian' : 'Analitik Lengkap' }}" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 hover:border-brand-300 flex items-center justify-center text-ink-700 transition">
+                    <x-ui.icon name="mail" class="w-4 h-4" />
                 </a>
-                <a href="{{ route('admin.attendances.index') }}" title="Absensi Hari Ini" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 hover:border-brand-300 flex items-center justify-center text-ink-700 shadow-sm transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                <a href="{{ $isMentor ? route('mentor.attendances.index') : route('admin.attendances.index') }}" title="Absensi Hari Ini" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 hover:border-brand-300 flex items-center justify-center text-ink-700 transition">
+                    <x-ui.icon name="bell" class="w-4 h-4" />
                 </a>
                 <div class="flex items-center gap-2.5 pl-2">
-                    <div class="w-10 h-10 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                    <div class="w-10 h-10 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center text-sm">
                         {{ $initial }}
                     </div>
                     <div class="hidden sm:block leading-tight">
@@ -229,5 +379,160 @@
         </main>
     </div>
 </div>
+
+<script>
+    (function () {
+        let activeMenu = null;
+        let activeTrigger = null;
+
+        function closeMenu() {
+            if (activeMenu) {
+                activeMenu.remove();
+                activeMenu = null;
+            }
+            if (activeTrigger) {
+                activeTrigger.setAttribute('aria-expanded', 'false');
+                const chevron = activeTrigger.querySelector('.gs-select-chevron');
+                if (chevron) chevron.style.transform = '';
+                activeTrigger = null;
+            }
+        }
+
+        function enhanceSelect(select) {
+            if (select.dataset.gsEnhanced === '1' || select.multiple) return;
+            select.dataset.gsEnhanced = '1';
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'relative inline-flex items-center max-w-full';
+            if (select.classList.contains('w-full')) {
+                wrapper.classList.add('w-full');
+            }
+
+            select.parentNode.insertBefore(wrapper, select);
+            wrapper.appendChild(select);
+
+            // Keep native select in DOM for form submission & HTML5 validation, visually hidden
+            select.style.position = 'absolute';
+            select.style.inset = '0';
+            select.style.width = '100%';
+            select.style.height = '100%';
+            select.style.opacity = '0';
+            select.style.pointerEvents = 'none';
+            select.tabIndex = -1;
+
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.setAttribute('aria-haspopup', 'listbox');
+            trigger.setAttribute('aria-expanded', 'false');
+
+            // Inherit visual sizing/border/padding classes from original select cleanly
+            const inherited = Array.from(select.classList).filter(c =>
+                !/^pr-/.test(c)
+            );
+            const hasExplicitBorder = inherited.some(c => c === 'border' || c.startsWith('border-'));
+            const hasExplicitBg = inherited.some(c => c.startsWith('bg-'));
+            const hasExplicitRounded = inherited.some(c => c.startsWith('rounded'));
+            const extra = [];
+            if (!hasExplicitBorder) extra.push('border', 'border-slate-200');
+            if (!hasExplicitBg) extra.push('bg-[#F8F9FC]');
+            if (!hasExplicitRounded) extra.push('rounded-xl');
+            trigger.className = inherited.concat(extra).join(' ') + ' inline-flex items-center justify-between gap-2 text-left cursor-pointer';
+            trigger.style.backgroundImage = 'none';
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'truncate flex-1';
+
+            const chevronWrap = document.createElement('span');
+            chevronWrap.className = 'gs-select-chevron shrink-0 text-slate-400 transition-transform duration-150';
+            chevronWrap.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+
+            trigger.appendChild(labelSpan);
+            trigger.appendChild(chevronWrap);
+            wrapper.appendChild(trigger);
+
+            function syncLabel() {
+                const opt = select.options[select.selectedIndex];
+                labelSpan.textContent = opt ? opt.text : '';
+                if (opt && opt.value === '') {
+                    labelSpan.classList.add('text-slate-400');
+                } else {
+                    labelSpan.classList.remove('text-slate-400');
+                }
+            }
+
+            syncLabel();
+            select.addEventListener('change', syncLabel);
+
+            trigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (activeTrigger === trigger) {
+                    closeMenu();
+                    return;
+                }
+                closeMenu();
+
+                const rect = trigger.getBoundingClientRect();
+                const menu = document.createElement('div');
+                menu.className = 'gs-select-menu';
+                menu.setAttribute('role', 'listbox');
+                menu.style.minWidth = Math.max(rect.width, 190) + 'px';
+
+                Array.from(select.options).forEach((opt, idx) => {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'gs-select-option' + (idx === select.selectedIndex ? ' is-selected' : '');
+                    item.setAttribute('role', 'option');
+                    item.setAttribute('aria-selected', idx === select.selectedIndex ? 'true' : 'false');
+
+                    const txt = document.createElement('span');
+                    txt.className = 'truncate';
+                    txt.textContent = opt.text;
+                    item.appendChild(txt);
+
+                    if (idx === select.selectedIndex) {
+                        const check = document.createElement('span');
+                        check.innerHTML = '<svg class="w-3.5 h-3.5 text-brand-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
+                        item.appendChild(check);
+                    }
+
+                    item.addEventListener('click', function (ev) {
+                        ev.stopPropagation();
+                        select.selectedIndex = idx;
+                        syncLabel();
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                        closeMenu();
+                    });
+
+                    menu.appendChild(item);
+                });
+
+                document.body.appendChild(menu);
+                const menuRect = menu.getBoundingClientRect();
+                const spaceBelow = window.innerHeight - rect.bottom - 10;
+                const openUp = spaceBelow < Math.min(menuRect.height, 220) && rect.top > spaceBelow;
+                const top = openUp
+                    ? Math.max(8, rect.top - menuRect.height - 6)
+                    : Math.min(window.innerHeight - menuRect.height - 8, rect.bottom + 6);
+                const left = Math.min(Math.max(8, rect.left), window.innerWidth - menuRect.width - 8);
+
+                menu.style.top = top + 'px';
+                menu.style.left = left + 'px';
+
+                activeMenu = menu;
+                activeTrigger = trigger;
+                trigger.setAttribute('aria-expanded', 'true');
+                chevronWrap.style.transform = 'rotate(180deg)';
+            });
+        }
+
+        document.querySelectorAll('select').forEach(enhanceSelect);
+        document.addEventListener('click', closeMenu);
+        window.addEventListener('resize', closeMenu);
+        window.addEventListener('scroll', function (e) {
+            if (activeMenu && (e.target === activeMenu || activeMenu.contains(e.target))) return;
+            closeMenu();
+        }, true);
+    })();
+</script>
 </body>
 </html>

@@ -4,24 +4,27 @@
 @section('page_title', 'Rekap Data Peserta PKL')
 
 @section('content')
-    {{-- Header --}}
-    <div class="bg-white rounded-2xl p-6 border border-slate-200/70 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    {{-- Electric Royal Blue Hero Header --}}
+    <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h2 class="text-2xl font-extrabold text-blue-600">Rekap Peserta PKL</h2>
-            <p class="text-sm text-slate-500 mt-0.5">Laporan menyeluruh data pendaftaran dan status peserta</p>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Panel Admin</span>
+            <h2 class="text-2xl font-black tracking-tight mt-1">Rekap Peserta PKL</h2>
+            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Laporan menyeluruh data pendaftaran dan status peserta</p>
         </div>
-        <div class="no-print flex items-center gap-3">
-            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
-                🖨️ Cetak PDF
+        <div class="no-print flex items-center gap-2">
+            <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-xs font-extrabold transition cursor-pointer">
+                <x-ui.icon name="printer" class="w-4 h-4" />
+                <span>Cetak PDF</span>
             </button>
-            <a href="{{ route('admin.students.recap.export', request()->query()) }}" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition">
-                ⬇️ Unduh Excel (CSV)
+            <a href="{{ route('admin.students.recap.export', request()->query()) }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
+                <x-ui.icon name="download" class="w-4 h-4" />
+                <span>Unduh CSV</span>
             </a>
         </div>
-    </div>
+    </section>
 
     {{-- Filter Bar --}}
-    <form method="GET" action="{{ route('admin.students.recap') }}" class="no-print bg-white rounded-2xl p-5 border border-slate-200/70 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+    <form method="GET" action="{{ route('admin.students.recap') }}" class="no-print bg-white rounded-[24px] p-5 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
         <div>
             <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Asal Sekolah</label>
             <select name="school_id" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
@@ -55,7 +58,7 @@
     </form>
 
     {{-- Recap Table --}}
-    <div class="bg-white rounded-2xl border border-slate-200/70 shadow-sm overflow-x-auto">
+    <div class="bg-white rounded-2xl border border-slate-200/70 overflow-x-auto">
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -106,7 +109,9 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="py-10 text-center text-slate-400">Tidak ada data peserta sesuai filter.</td>
+                        <td colspan="6">
+                            <x-ui.empty-state character="journal" title="Tidak ada data peserta sesuai filter" subtitle="Coba ubah filter sekolah, jurusan, atau status pendaftaran." size="w-28 h-28" />
+                        </td>
                     </tr>
                 @endforelse
             </tbody>

@@ -3,25 +3,27 @@
 @section('title', 'Pembukuan Kas')
 
 @section('content')
-    <div>
-        <h1 class="text-2xl font-extrabold text-ink-950 gs-display">Pembukuan Kas</h1>
-        <p class="text-xs text-ink-500 mt-0.5">Arus kas masuk, pengeluaran operasional, dan saldo akhir Griyasoft</p>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-bento p-5 border border-slate-200/80">
-            <div class="text-[11px] font-bold uppercase text-ink-500">Total Kas Masuk</div>
-            <div class="mt-1 text-2xl font-extrabold text-emerald-600 gs-tabular">Rp {{ number_format($totalMasuk, 0, ',', '.') }}</div>
+    <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white space-y-4">
+        <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Operasional & Kas</span>
+            <h1 class="text-2xl font-black tracking-tight mt-1">Pembukuan Kas</h1>
+            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Arus kas masuk, pengeluaran operasional, dan saldo akhir Griyasoft</p>
         </div>
-        <div class="bg-white rounded-bento p-5 border border-slate-200/80">
-            <div class="text-[11px] font-bold uppercase text-ink-500">Total Kas Keluar</div>
-            <div class="mt-1 text-2xl font-extrabold text-rose-600 gs-tabular">Rp {{ number_format($totalKeluar, 0, ',', '.') }}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-white text-[#121316] rounded-[22px] p-4">
+                <div class="text-[11px] font-extrabold uppercase text-[#475569]">Total Kas Masuk</div>
+                <div class="mt-1 text-2xl font-black text-[#059669] gs-tabular">Rp {{ number_format($totalMasuk, 0, ',', '.') }}</div>
+            </div>
+            <div class="bg-white text-[#121316] rounded-[22px] p-4">
+                <div class="text-[11px] font-extrabold uppercase text-[#475569]">Total Kas Keluar</div>
+                <div class="mt-1 text-2xl font-black text-[#E11D48] gs-tabular">Rp {{ number_format($totalKeluar, 0, ',', '.') }}</div>
+            </div>
+            <div class="bg-[#C8FF3E] text-[#121316] rounded-[22px] p-4">
+                <div class="text-[11px] font-extrabold uppercase opacity-75">Saldo Akhir</div>
+                <div class="mt-1 text-2xl font-black gs-tabular">Rp {{ number_format($saldo, 0, ',', '.') }}</div>
+            </div>
         </div>
-        <div class="rounded-bento p-5 bg-brand-600 text-white">
-            <div class="text-[11px] font-bold uppercase text-brand-100">Saldo Akhir</div>
-            <div class="mt-1 text-2xl font-extrabold gs-tabular">Rp {{ number_format($saldo, 0, ',', '.') }}</div>
-        </div>
-    </div>
+    </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <x-ui.card class="h-fit">
@@ -93,7 +95,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="py-8 text-center text-ink-500 text-xs">Belum ada transaksi kas.</td></tr>
+                        <tr><td colspan="4"><x-ui.empty-state character="payments" title="Belum ada transaksi kas" subtitle="Catat pemasukan dan pengeluaran operasional PKL di form sebelah." size="w-24 h-24" /></td></tr>
                     @endforelse
                 </tbody>
             </table>

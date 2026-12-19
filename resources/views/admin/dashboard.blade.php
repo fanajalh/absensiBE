@@ -4,87 +4,65 @@
 @section('page_title', 'Dashboard')
 
 @section('content')
-    {{-- Header Title + Action Pills (Donezo 1:1) --}}
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-3xl font-extrabold text-ink-950 gs-display">Dashboard</h1>
-            <p class="text-xs sm:text-sm text-ink-500 mt-1">
-                Pantau kehadiran siswa PKL, approval pendaftaran, dan performa mentoring dalam satu panel.
-            </p>
+    {{-- Electric Royal Blue Hero Header + 4 Mobile-Style KPI Cards --}}
+    <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Panel Admin</span>
+                <h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-1">Dashboard</h1>
+                <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">
+                    Pantau kehadiran siswa PKL, approval pendaftaran, dan performa mentoring dalam satu panel.
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('admin.students.index') }}" class="px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
+                    + Tambah Siswa
+                </a>
+                <a href="{{ route('admin.students.recap.export') }}" class="px-5 py-2.5 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-xs font-extrabold transition">
+                    Export Data
+                </a>
+            </div>
         </div>
-        <div class="flex items-center gap-2.5">
-            <x-ui.button :href="route('admin.students.index')" variant="primary" size="md">
-                + Tambah Siswa
-            </x-ui.button>
-            <x-ui.button :href="route('admin.students.recap.export')" variant="outline" size="md">
-                Export Data
-            </x-ui.button>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <a href="{{ route('admin.students.index') }}" class="group rounded-[22px] bg-[#C8FF3E] p-4 text-[#121316] flex flex-col justify-between min-h-[132px] transition hover:-translate-y-0.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-extrabold uppercase opacity-75">Total Siswa PKL</span>
+                    <span class="w-7 h-7 rounded-full bg-[#121316] text-[#C8FF3E] flex items-center justify-center">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
+                    </span>
+                </div>
+                <div class="mt-2">
+                    <div class="text-3xl font-black gs-tabular">{{ $stats['total_students'] }}</div>
+                    <div class="text-[11px] font-bold opacity-80 mt-1">{{ $stats['approved_students'] }} berstatus aktif</div>
+                </div>
+            </a>
+
+            <a href="{{ route('admin.attendances.index') }}" class="group rounded-[22px] bg-white p-4 text-[#121316] flex flex-col justify-between min-h-[132px] transition hover:-translate-y-0.5">
+                <span class="text-[11px] font-extrabold uppercase text-[#475569]">Hadir Hari Ini</span>
+                <div class="mt-2">
+                    <div class="text-3xl font-black gs-tabular">{{ $stats['present_today'] }}</div>
+                    <div class="text-[11px] font-bold text-[#059669] mt-1">{{ $stats['attendance_rate'] }}% dari siswa aktif</div>
+                </div>
+            </a>
+
+            <a href="{{ route('admin.mentors.index') }}" class="group rounded-[22px] bg-[#2183FF] p-4 text-white flex flex-col justify-between min-h-[132px] transition hover:-translate-y-0.5">
+                <span class="text-[11px] font-extrabold uppercase text-[#EAF2FF]">Jumlah Mentor</span>
+                <div class="mt-2">
+                    <div class="text-3xl font-black gs-tabular">{{ $stats['total_mentors'] }}</div>
+                    <div class="text-[11px] font-semibold text-[#EAF2FF] mt-1">{{ $stats['total_schools'] }} sekolah partner</div>
+                </div>
+            </a>
+
+            <a href="{{ route('admin.students.index', ['tab' => 'pending']) }}" class="group rounded-[22px] bg-[#121316] p-4 text-white flex flex-col justify-between min-h-[132px] transition hover:-translate-y-0.5">
+                <span class="text-[11px] font-extrabold uppercase text-white/60">Menunggu Approval</span>
+                <div class="mt-2">
+                    <div class="text-3xl font-black text-[#C8FF3E] gs-tabular">{{ $stats['pending_approval'] }}</div>
+                    <div class="text-[11px] font-semibold text-white/75 mt-1">Perlu verifikasi admin</div>
+                </div>
+            </a>
         </div>
-    </div>
-
-    {{-- ROW 1: 4 KPI Cards (First Card Featured Blue Gradient — Donezo 1:1) --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {{-- Card 1: Featured Blue --}}
-        <a href="{{ route('admin.students.index') }}" class="group rounded-[24px] bg-gradient-to-br from-[#1D5EFF] via-[#1449D6] to-[#0B2358] p-5 text-white shadow-lg shadow-brand-600/20 flex flex-col justify-between min-h-[152px] transition hover:-translate-y-0.5">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-semibold text-white/95">Total Siswa PKL</span>
-                <span class="w-8 h-8 rounded-full bg-white text-ink-950 flex items-center justify-center group-hover:scale-105 transition">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
-                </span>
-            </div>
-            <div class="mt-3">
-                <div class="text-4xl font-extrabold gs-tabular gs-display">{{ $stats['total_students'] }}</div>
-                <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-brand-100">
-                    <span class="px-1.5 py-0.5 rounded bg-white/15 font-bold">{{ $stats['approved_students'] }}</span>
-                    <span>Siswa berstatus aktif</span>
-                </div>
-            </div>
-        </a>
-
-        {{-- Card 2: White --}}
-        <a href="{{ route('admin.attendances.index') }}" class="group rounded-[24px] bg-white p-5 border border-slate-200/70 flex flex-col justify-between min-h-[152px] gs-card-hover">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-semibold text-ink-950">Hadir Hari Ini</span>
-                <x-ui.icon-arrow variant="light" class="!w-8 !h-8" />
-            </div>
-            <div class="mt-3">
-                <div class="text-4xl font-extrabold text-ink-950 gs-tabular gs-display">{{ $stats['present_today'] }}</div>
-                <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-ink-500">
-                    <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">{{ $stats['attendance_rate'] }}%</span>
-                    <span>Dari siswa aktif</span>
-                </div>
-            </div>
-        </a>
-
-        {{-- Card 3: White --}}
-        <a href="{{ route('admin.mentors.index') }}" class="group rounded-[24px] bg-white p-5 border border-slate-200/70 flex flex-col justify-between min-h-[152px] gs-card-hover">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-semibold text-ink-950">Jumlah Mentor</span>
-                <x-ui.icon-arrow variant="light" class="!w-8 !h-8" />
-            </div>
-            <div class="mt-3">
-                <div class="text-4xl font-extrabold text-ink-950 gs-tabular gs-display">{{ $stats['total_mentors'] }}</div>
-                <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-ink-500">
-                    <span class="px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 font-bold">{{ $stats['total_schools'] }}</span>
-                    <span>Sekolah partner aktif</span>
-                </div>
-            </div>
-        </a>
-
-        {{-- Card 4: White --}}
-        <a href="{{ route('admin.students.index', ['tab' => 'pending']) }}" class="group rounded-[24px] bg-white p-5 border border-slate-200/70 flex flex-col justify-between min-h-[152px] gs-card-hover">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-semibold text-ink-950">Menunggu Approval</span>
-                <x-ui.icon-arrow variant="light" class="!w-8 !h-8" />
-            </div>
-            <div class="mt-3">
-                <div class="text-4xl font-extrabold text-ink-950 gs-tabular gs-display">{{ $stats['pending_approval'] }}</div>
-                <div class="mt-2 text-[11px] font-medium text-amber-600">
-                    Perlu verifikasi admin
-                </div>
-            </div>
-        </a>
-    </div>
+    </section>
 
     {{-- ROW 2: Attendance Analytics (5) + Jam Kerja & GPS Reminder (3) + Sekolah Partner List (4) --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -172,101 +150,42 @@
         </div>
     </div>
 
-    {{-- ROW 3: Siswa PKL Terbaru (5) + Tingkat Kehadiran Semi-Circle Gauge (4) + Live Clock (3) --}}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {{-- Siswa PKL Terbaru (Donezo Team Collaboration 1:1) --}}
-        <div class="lg:col-span-5 bg-white rounded-[24px] p-6 border border-slate-200/70">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-base font-bold text-ink-950">Siswa PKL Terbaru</h2>
-                <a href="{{ route('admin.students.index') }}" class="px-3 py-1 rounded-full border border-slate-200 hover:border-brand-500 text-xs font-semibold text-ink-700 transition">
-                    + Lihat Semua
-                </a>
-            </div>
+    {{-- ROW 3: Siswa PKL Terbaru --}}
+    <div class="bg-white rounded-[24px] p-6 border border-slate-200/70">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-ink-950">Siswa PKL Terbaru</h2>
+            <a href="{{ route('admin.students.index') }}" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-slate-200 hover:border-brand-500 text-xs font-semibold text-ink-700 transition">
+                <x-ui.icon name="plus" class="w-3 h-3" />
+                <span>Lihat Semua</span>
+            </a>
+        </div>
 
-            <div class="space-y-3.5">
-                @forelse ($recentStudents as $st)
-                    @php
-                        $todayAtt = $st->todayAttendance;
-                        $pillTone = $todayAtt?->check_in_at ? 'success' : ($st->status === 'APPROVED' ? 'brand' : 'warning');
-                        $pillLabel = $todayAtt?->check_in_at ? 'Hadir '.$todayAtt->check_in_at->format('H:i') : $st->status;
-                    @endphp
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-9 h-9 rounded-full bg-brand-50 text-brand-700 font-bold text-xs flex items-center justify-center shrink-0">
-                                {{ strtoupper(substr($st->user?->name ?? 'S', 0, 1)) }}
-                            </div>
-                            <div class="min-w-0">
-                                <div class="text-xs font-bold text-ink-950 truncate">{{ $st->user?->name }}</div>
-                                <div class="text-[11px] text-ink-500 truncate">{{ $st->school?->name ?? '-' }} · {{ $st->major?->code ?? $st->major?->name ?? '-' }}</div>
-                            </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            @forelse ($recentStudents as $st)
+                @php
+                    $todayAtt = $st->todayAttendance;
+                    $pillTone = $todayAtt?->check_in_at ? 'success' : ($st->status === 'APPROVED' ? 'brand' : 'warning');
+                    $pillLabel = $todayAtt?->check_in_at ? 'Hadir '.$todayAtt->check_in_at->format('H:i') : $st->status;
+                @endphp
+                <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#F8F9FC] border border-slate-200/60">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-full bg-brand-50 text-brand-700 font-bold text-xs flex items-center justify-center shrink-0">
+                            {{ strtoupper(substr($st->user?->name ?? 'S', 0, 1)) }}
                         </div>
-                        <x-ui.badge :tone="$pillTone" class="!text-[10px] !px-2.5 !py-0.5 shrink-0">
-                            {{ $pillLabel }}
-                        </x-ui.badge>
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-ink-950 truncate">{{ $st->user?->name }}</div>
+                            <div class="text-[11px] text-ink-500 truncate">{{ $st->school?->name ?? '-' }} · {{ $st->major?->code ?? $st->major?->name ?? '-' }}</div>
+                        </div>
                     </div>
-                @empty
-                    <p class="text-xs text-ink-500 py-6 text-center">Belum ada siswa terdaftar.</p>
-                @endforelse
-            </div>
-        </div>
-
-        {{-- Semi-Circle Attendance Progress Gauge (Donezo Project Progress 1:1) --}}
-        @php
-            $rate = $stats['attendance_rate'];
-            $arcLen = 251.2; // pi * 80
-            $dashOffset = $arcLen - ($arcLen * ($rate / 100));
-        @endphp
-        <div class="lg:col-span-4 bg-white rounded-[24px] p-6 border border-slate-200/70 flex flex-col justify-between">
-            <h2 class="text-base font-bold text-ink-950">Tingkat Kehadiran</h2>
-
-            <div class="relative flex flex-col items-center justify-center my-2">
-                <svg viewBox="0 0 200 115" class="w-56 h-32">
-                    <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#E2E8F0" stroke-width="18" stroke-linecap="round" stroke-dasharray="4 6"/>
-                    <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#1D5EFF" stroke-width="18" stroke-linecap="round"
-                          stroke-dasharray="{{ $arcLen }}" stroke-dashoffset="{{ $dashOffset }}"/>
-                </svg>
-                <div class="absolute bottom-2 text-center">
-                    <div class="text-4xl font-extrabold text-ink-950 gs-tabular gs-display">{{ $rate }}%</div>
-                    <div class="text-[11px] font-medium text-ink-500">Hadir Hari Ini</div>
+                    <x-ui.badge :tone="$pillTone" class="!text-[10px] !px-2.5 !py-0.5 shrink-0">
+                        {{ $pillLabel }}
+                    </x-ui.badge>
                 </div>
-            </div>
-
-            <div class="flex items-center justify-center gap-4 text-[11px] font-medium text-ink-500 pt-2">
-                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-brand-600"></span> Hadir ({{ $stats['hadir_today'] }})</span>
-                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-ink-950"></span> Terlambat ({{ $stats['late_today'] }})</span>
-            </div>
-        </div>
-
-        {{-- Live Server Clock Card (Donezo Time Tracker 1:1 in Deep Blue) --}}
-        <div class="lg:col-span-3 relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#071428] via-[#0E2854] to-[#1449D6] p-6 text-white flex flex-col justify-between shadow-lg">
-            <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-brand-400/20 blur-2xl pointer-events-none"></div>
-            <div class="relative z-10 flex items-center justify-between">
-                <span class="text-sm font-semibold text-white/90">Live Clock</span>
-                <span class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">WIB</span>
-            </div>
-
-            <div class="relative z-10 my-4 text-center">
-                <div id="gs-live-clock" class="text-3xl font-extrabold tracking-wider gs-tabular">{{ now()->format('H:i:s') }}</div>
-                <div class="text-[11px] text-brand-100 mt-1">{{ now()->format('d M Y') }}</div>
-            </div>
-
-            <div class="relative z-10 flex items-center justify-center gap-2">
-                <a href="{{ route('admin.attendances.index') }}" class="px-4 py-2 rounded-full bg-white text-ink-950 hover:bg-brand-50 text-xs font-bold transition">
-                    Pantau Absen
-                </a>
-            </div>
+            @empty
+                <div class="md:col-span-2">
+                    <x-ui.empty-state character="register_profile" title="Belum ada siswa terdaftar" subtitle="Data siswa PKL yang baru mendaftar akan tampil di sini." size="w-24 h-24" />
+                </div>
+            @endforelse
         </div>
     </div>
-
-    <script>
-        (function () {
-            const el = document.getElementById('gs-live-clock');
-            if (!el) return;
-            setInterval(() => {
-                const now = new Date();
-                const pad = n => String(n).padStart(2, '0');
-                el.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-            }, 1000);
-        })();
-    </script>
 @endsection

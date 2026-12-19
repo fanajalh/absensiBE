@@ -170,15 +170,31 @@ class CmsController extends Controller
             'major' => ['nullable', 'string', 'max:120'],
             'quote' => ['required', 'string', 'max:800'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'photo' => ['nullable', 'image', 'max:5120'],
         ]);
 
-        Testimonial::query()->create($validated + ['is_featured' => true]);
+        $photoPath = $request->hasFile('photo')
+            ? $request->file('photo')->store('testimonials/'.now()->format('Y-m'), 'public')
+            : null;
+
+        Testimonial::query()->create([
+            'name' => $validated['name'],
+            'school' => $validated['school'] ?? null,
+            'major' => $validated['major'] ?? null,
+            'quote' => $validated['quote'],
+            'rating' => $validated['rating'],
+            'photo' => $photoPath,
+            'is_featured' => true,
+        ]);
 
         return back()->with('success', 'Testimoni berhasil ditambahkan.');
     }
 
     public function destroyTestimonial(Testimonial $testimonial): RedirectResponse
     {
+        if ($testimonial->photo) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($testimonial->photo);
+        }
         $testimonial->delete();
 
         return back()->with('success', 'Testimoni berhasil dihapus.');

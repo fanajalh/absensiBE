@@ -8,6 +8,7 @@ use App\Models\Mentor;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
+use App\Models\UserNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -113,6 +114,16 @@ class StudentController extends Controller
         ]);
 
         $student->update(['status' => $validated['status']]);
+
+        if ($validated['status'] === 'APPROVED') {
+            UserNotification::notifyUser(
+                $student->user_id,
+                'student_approved',
+                'Akun PKL Disetujui!',
+                'Selamat! Pendaftaran PKL kamu sudah disetujui Admin. Kamu sudah bisa absen & mengisi jurnal.',
+                ['student_id' => $student->id]
+            );
+        }
 
         return back()->with('success', 'Status '.$student->user->name.' diubah menjadi '.$validated['status'].'.');
     }

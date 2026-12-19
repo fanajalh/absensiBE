@@ -7,6 +7,7 @@ use App\Models\Cashbook;
 use App\Models\Project;
 use App\Models\Student;
 use App\Models\StudentPayment;
+use App\Models\UserNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -86,7 +87,17 @@ class OperationsController extends Controller
             $validated['paid_at'] = today()->toDateString();
         }
 
-        StudentPayment::query()->create($validated);
+        $payment = StudentPayment::query()->create($validated);
+
+        if ($payment->status === 'LUNAS') {
+            UserNotification::notifyUser(
+                $payment->student?->user_id,
+                'payment_verified',
+                'Pembayaran Diverifikasi (LUNAS)',
+                'Tagihan "' . $payment->title . '" telah diverifikasi. Kwitansi siap diunduh.',
+                ['payment_id' => $payment->id]
+            );
+        }
 
         return back()->with('success', 'Data pembayaran siswa berhasil dicatat.');
     }
@@ -98,7 +109,26 @@ class OperationsController extends Controller
             'paid_at' => today()->toDateString(),
         ]);
 
+        UserNotification::notifyUser(
+            $payment->student?->user_id,
+            'payment_verified',
+            'Pembayaran Diverifikasi (LUNAS)',
+            'Pembayaran "' . $payment->title . '" sudah lunas. Kamu bisa unduh kwitansi sekarang.',
+            ['payment_id' => $payment->id]
+        );
+
         return back()->with('success', 'Pembayaran ditandai LUNAS.');
+    }
+
+    public function paymentReceipt(StudentPayment $payment): View
+    {
+        if ($payment->status !== 'LUNAS') {
+            abort(403, 'Kwitansi hanya tersedia untuk tagihan yang sudah LUNAS.');
+        }
+
+        $payment->load(['student.user', 'student.school', 'student.major']);
+
+        return view('receipts.payment', compact('payment'));
     }
 
     public function destroyPayment(StudentPayment $payment): RedirectResponse

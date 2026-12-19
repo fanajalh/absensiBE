@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CmsController;
@@ -8,16 +9,28 @@ use App\Http\Controllers\Admin\MasterController;
 use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\Mentor\MentorPortalController;
+use App\Http\Controllers\Student\StudentPortalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'index'])->name('landing');
+Route::get('/produk', [LandingController::class, 'products'])->name('products.public.index');
+Route::get('/produk/{product}', [LandingController::class, 'showProduct'])->name('products.public.show');
+Route::get('/berita', [LandingController::class, 'articles'])->name('articles.public.index');
+Route::get('/berita/{slug}', [LandingController::class, 'showArticle'])->name('articles.public.show');
+Route::get('/receipts/payments/{payment}', [OperationsController::class, 'paymentReceipt'])
+    ->middleware('signed')
+    ->name('payments.receipt.signed');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/register', [AuthController::class, 'register'])->name('register.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics');
 
     Route::get('/students', [StudentController::class, 'index'])->name('students.index');
     Route::post('/students', [StudentController::class, 'store'])->name('students.store');
@@ -80,6 +93,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::get('/payments', [OperationsController::class, 'payments'])->name('payments.index');
     Route::post('/payments', [OperationsController::class, 'storePayment'])->name('payments.store');
     Route::patch('/payments/{payment}/paid', [OperationsController::class, 'markPaymentPaid'])->name('payments.paid');
+    Route::get('/payments/{payment}/receipt', [OperationsController::class, 'paymentReceipt'])->name('payments.receipt');
     Route::delete('/payments/{payment}', [OperationsController::class, 'destroyPayment'])->name('payments.destroy');
 
     Route::get('/cashbooks', [OperationsController::class, 'cashbooks'])->name('cashbooks.index');
@@ -88,4 +102,30 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
     Route::get('/alumni', [OperationsController::class, 'alumni'])->name('alumni.index');
     Route::post('/alumni/graduate', [OperationsController::class, 'graduateStudent'])->name('alumni.graduate');
+});
+
+Route::prefix('mentor')->name('mentor.')->middleware(['auth', 'mentor'])->group(function () {
+    Route::get('/dashboard', [MentorPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('/students', [MentorPortalController::class, 'students'])->name('students.index');
+    Route::get('/attendances', [MentorPortalController::class, 'attendances'])->name('attendances.index');
+    Route::get('/journals', [MentorPortalController::class, 'journals'])->name('journals.index');
+    Route::patch('/journals/{journal}/review', [MentorPortalController::class, 'reviewJournal'])->name('journals.review');
+});
+
+Route::prefix('student')->name('student.')->middleware(['auth', 'student'])->group(function () {
+    Route::get('/dashboard', [StudentPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('/camera', [StudentPortalController::class, 'camera'])->name('camera');
+    Route::post('/check-in', [StudentPortalController::class, 'checkIn'])->name('check-in');
+    Route::post('/check-out', [StudentPortalController::class, 'checkOut'])->name('check-out');
+    Route::post('/leave', [StudentPortalController::class, 'leave'])->name('leave');
+    Route::get('/attendances', [StudentPortalController::class, 'attendances'])->name('attendances');
+    Route::get('/journals', [StudentPortalController::class, 'journals'])->name('journals');
+    Route::post('/journals', [StudentPortalController::class, 'storeJournal'])->name('journals.store');
+    Route::get('/payments', [StudentPortalController::class, 'payments'])->name('payments');
+    Route::post('/payments/{payment}/proof', [StudentPortalController::class, 'uploadPaymentProof'])->name('payments.proof');
+    Route::get('/payments/{payment}/receipt', [StudentPortalController::class, 'paymentReceipt'])->name('payments.receipt');
+    Route::get('/projects', [StudentPortalController::class, 'projects'])->name('projects');
+    Route::post('/projects', [StudentPortalController::class, 'storeProject'])->name('projects.store');
+    Route::get('/profile', [StudentPortalController::class, 'profile'])->name('profile');
+    Route::post('/testimonials', [StudentPortalController::class, 'storeTestimonial'])->name('testimonials.store');
 });

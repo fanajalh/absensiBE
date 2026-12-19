@@ -14,14 +14,10 @@
 
 @if ($href)
     <a href="{{ $href }}" {{ $attributes->merge(['class' => $classes]) }}>
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
-        </svg>
+        <x-ui.icon name="arrow-up-right" class="w-4 h-4" strokeWidth="2.2" />
     </a>
 @else
     <span {{ $attributes->merge(['class' => $classes]) }}>
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
-        </svg>
+        <x-ui.icon name="arrow-up-right" class="w-4 h-4" strokeWidth="2.2" />
     </span>
 @endif

@@ -29,18 +29,41 @@ class MasterController extends Controller
             'email' => ['required', 'email', 'unique:mentors,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'division' => ['nullable', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:6'],
         ]);
 
-        Mentor::query()->create($validated);
+        $user = User::query()->firstOrCreate(
+            ['email' => $validated['email']],
+            [
+                'name' => $validated['name'],
+                'password' => Hash::make($validated['password'] ?: 'password123'),
+                'role' => 'mentor',
+                'phone' => $validated['phone'] ?? null,
+            ]
+        );
 
-        return back()->with('success', 'Mentor berhasil ditambahkan.');
+        Mentor::query()->create([
+            'user_id' => $user->id,
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'division' => $validated['division'] ?? null,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'Mentor & akun login mentor berhasil ditambahkan.');
     }
 
     public function destroyMentor(Mentor $mentor): RedirectResponse
     {
+        $user = $mentor->user;
         $mentor->delete();
 
-        return back()->with('success', 'Mentor berhasil dihapus.');
+        if ($user && $user->isMentor()) {
+            $user->delete();
+        }
+
+        return back()->with('success', 'Mentor & akun login berhasil dihapus.');
     }
 
     public function schools(): View
@@ -145,13 +168,28 @@ class MasterController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
         ]);
 
-        User::query()->create([
+        $user = User::query()->create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
             'phone' => $validated['phone'] ?? null,
         ]);
+
+        if ($validated['role'] === 'mentor') {
+            $existingMentor = Mentor::query()->where('email', $user->email)->first();
+            if ($existingMentor) {
+                $existingMentor->update(['user_id' => $user->id]);
+            } else {
+                Mentor::query()->create([
+                    'user_id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'is_active' => true,
+                ]);
+            }
+        }
 
         return back()->with('success', 'User berhasil ditambahkan.');
     }

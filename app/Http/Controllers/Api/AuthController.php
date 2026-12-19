@@ -150,6 +150,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user()->load([
+            'mentor',
             'student.school',
             'student.major',
             'student.mentor',
@@ -177,6 +178,7 @@ class AuthController extends Controller
     private function formatUser(User $user): array
     {
         $student = $user->student;
+        $mentorProfile = $user->mentor;
 
         return [
             'id' => $user->id,
@@ -184,6 +186,12 @@ class AuthController extends Controller
             'email' => $user->email,
             'role' => $user->role,
             'phone' => $user->phone,
+            'mentor_profile' => $mentorProfile ? [
+                'id' => $mentorProfile->id,
+                'name' => $mentorProfile->name,
+                'division' => $mentorProfile->division,
+                'is_active' => (bool) $mentorProfile->is_active,
+            ] : null,
             'student' => $student ? [
                 'id' => $student->id,
                 'nis' => $student->nis,

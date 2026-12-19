@@ -3,15 +3,19 @@
 @section('title', 'Kelola Testimoni')
 
 @section('content')
-    <div>
-        <h1 class="text-2xl font-extrabold text-ink-950 gs-display">Kelola Testimoni</h1>
-        <p class="text-xs text-ink-500 mt-0.5">Ulasan alumni PKL dan mitra sekolah</p>
-    </div>
+    <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Konten Website</span>
+            <h1 class="text-2xl font-black tracking-tight mt-1">Kelola Testimoni</h1>
+            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Ulasan alumni PKL dan mitra sekolah</p>
+        </div>
+        <span class="px-4 py-2 rounded-full bg-[#C8FF3E] text-[#121316] text-xs font-extrabold gs-tabular">{{ $testimonials->count() }} Testimoni</span>
+    </section>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <x-ui.card class="h-fit">
             <h3 class="text-base font-bold text-ink-950 mb-4">Tambah Testimoni</h3>
-            <form method="POST" action="{{ route('admin.testimonials.store') }}" class="space-y-3 text-sm">
+            <form method="POST" action="{{ route('admin.testimonials.store') }}" enctype="multipart/form-data" class="space-y-3 text-sm">
                 @csrf
                 <div>
                     <label class="block text-xs font-semibold text-ink-500 mb-1">Nama Alumni *</label>
@@ -34,6 +38,10 @@
                     </select>
                 </div>
                 <div>
+                    <label class="block text-xs font-semibold text-ink-500 mb-1">Foto Profil (Opsional)</label>
+                    <input type="file" name="photo" accept="image/*" class="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-[#EAF2FF] file:text-[#0A74FF] file:font-bold">
+                </div>
+                <div>
                     <label class="block text-xs font-semibold text-ink-500 mb-1">Testimoni *</label>
                     <textarea name="quote" rows="3" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-brand-600 outline-none"></textarea>
                 </div>
@@ -41,7 +49,7 @@
             </form>
         </x-ui.card>
 
-        <div class="lg:col-span-2 bg-white rounded-bento border border-slate-200/80 overflow-x-auto">
+        <div class="lg:col-span-2 bg-white rounded-bento border border-slate-200/80 overflow-x-auto h-fit">
             <table class="w-full text-left border-collapse text-sm">
                 <thead>
                     <tr class="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400">
@@ -54,8 +62,19 @@
                     @forelse ($testimonials as $t)
                         <tr>
                             <td class="py-4 px-5 whitespace-nowrap">
-                                <div class="font-bold text-ink-950">{{ $t->name }}</div>
-                                <div class="text-xs text-ink-500">{{ $t->school ?? '-' }} {{ $t->major ? '· '.$t->major : '' }}</div>
+                                <div class="flex items-center gap-3">
+                                    @if ($t->photo_url)
+                                        <img src="{{ $t->photo_url }}" alt="{{ $t->name }}" class="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0">
+                                    @else
+                                        <div class="w-10 h-10 rounded-full bg-[#EAF2FF] text-[#0A74FF] font-extrabold text-sm flex items-center justify-center shrink-0">
+                                            {{ strtoupper(substr($t->name, 0, 1)) }}
+                                        </div>
+                                    @endif
+                                    <div>
+                                        <div class="font-bold text-ink-950">{{ $t->name }}</div>
+                                        <div class="text-xs text-ink-500">{{ $t->school ?? '-' }} {{ $t->major ? '· '.$t->major : '' }}</div>
+                                    </div>
+                                </div>
                             </td>
                             <td class="py-4 px-4 text-xs text-ink-700">"{{ $t->quote }}"</td>
                             <td class="py-4 px-5 text-right">
@@ -66,7 +85,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="3" class="py-8 text-center text-ink-500 text-xs">Belum ada testimoni.</td></tr>
+                        <tr><td colspan="3"><x-ui.empty-state character="testimonial" title="Belum ada testimoni" subtitle="Testimoni siswa dan alumni PKL akan tampil di sini." size="w-24 h-24" /></td></tr>
                     @endforelse
                 </tbody>
             </table>

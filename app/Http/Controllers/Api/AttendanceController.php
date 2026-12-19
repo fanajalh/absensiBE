@@ -262,6 +262,62 @@ class AttendanceController extends Controller
         ], 201);
     }
 
+    public function updateLeave(Request $request, Attendance $attendance): JsonResponse
+    {
+        $student = $this->resolveApprovedStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+        if ($attendance->student_id !== $student->id || ! in_array($attendance->status, ['IZIN', 'SAKIT'], true)) {
+            return response()->json(['message' => 'Pengajuan izin/sakit tidak ditemukan.'], 404);
+        }
+
+        $validated = $request->validate([
+            'date' => ['nullable', 'date'],
+            'status' => ['required', 'in:IZIN,SAKIT'],
+            'notes' => ['required', 'string', 'max:500'],
+            'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
+        ]);
+
+        $attachmentPath = $attendance->attachment;
+        if ($request->hasFile('attachment')) {
+            if ($attachmentPath) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($attachmentPath);
+            }
+            $attachmentPath = $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'public');
+        }
+
+        $attendance->update([
+            'date' => isset($validated['date']) ? Carbon::parse($validated['date'])->toDateString() : $attendance->date?->toDateString(),
+            'status' => $validated['status'],
+            'notes' => $validated['notes'],
+            'attachment' => $attachmentPath,
+        ]);
+
+        return response()->json([
+            'message' => 'Pengajuan '.$validated['status'].' berhasil diperbarui.',
+            'attendance' => self::formatAttendance($attendance),
+        ]);
+    }
+
+    public function destroyLeave(Request $request, Attendance $attendance): JsonResponse
+    {
+        $student = $this->resolveApprovedStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+        if ($attendance->student_id !== $student->id || ! in_array($attendance->status, ['IZIN', 'SAKIT'], true)) {
+            return response()->json(['message' => 'Pengajuan izin/sakit tidak ditemukan.'], 404);
+        }
+
+        if ($attendance->attachment) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($attendance->attachment);
+        }
+        $attendance->delete();
+
+        return response()->json(['message' => 'Pengajuan izin/sakit berhasil dihapus.']);
+    }
+
     private function resolveApprovedStudent(Request $request): Student|JsonResponse
     {
         $student = $request->user()?->student;

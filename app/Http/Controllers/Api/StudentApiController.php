@@ -7,8 +7,10 @@ use App\Models\Journal;
 use App\Models\Project;
 use App\Models\StudentPayment;
 use App\Models\Testimonial;
+use App\Models\UserNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class StudentApiController extends Controller
@@ -92,8 +94,77 @@ class StudentApiController extends Controller
         ], 201);
     }
 
-    public function projects(): JsonResponse
+    public function updateJournal(Request $request, Journal $journal): JsonResponse
     {
+        $student = $request->user()->student;
+        if (! $student || $journal->student_id !== $student->id) {
+            return response()->json(['message' => 'Jurnal tidak ditemukan.'], 404);
+        }
+
+        $validated = $request->validate([
+            'date' => ['nullable', 'date'],
+            'title' => ['nullable', 'string', 'max:200'],
+            'activity' => ['required', 'string', 'max:2000'],
+            'obstacles' => ['nullable', 'string', 'max:1000'],
+            'progress' => ['nullable', 'string', 'max:1000'],
+            'photo' => ['nullable', 'image', 'max:5120'],
+        ]);
+
+        $photoPath = $journal->photo;
+        if ($request->hasFile('photo')) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            $photoPath = $request->file('photo')->store('journals/'.now()->format('Y-m'), 'public');
+        }
+
+        $title = trim((string) ($validated['title'] ?? ''));
+        if ($title === '') {
+            $title = Str::limit(trim($validated['activity']), 60);
+        }
+
+        $journal->update([
+            'date' => $validated['date'] ?? $journal->date?->toDateString(),
+            'title' => $title,
+            'activity' => $validated['activity'],
+            'obstacles' => $validated['obstacles'] ?? null,
+            'progress' => $validated['progress'] ?? null,
+            'photo' => $photoPath,
+        ]);
+
+        return response()->json([
+            'message' => 'Jurnal PKL berhasil diperbarui.',
+            'data' => [
+                'id' => $journal->id,
+                'date' => $journal->date?->toDateString(),
+                'title' => $journal->title,
+                'activity' => $journal->activity,
+                'obstacles' => $journal->obstacles,
+                'progress' => $journal->progress,
+                'photo_url' => $journal->photo_url,
+                'status' => $journal->status,
+            ],
+        ]);
+    }
+
+    public function destroyJournal(Request $request, Journal $journal): JsonResponse
+    {
+        $student = $request->user()->student;
+        if (! $student || $journal->student_id !== $student->id) {
+            return response()->json(['message' => 'Jurnal tidak ditemukan.'], 404);
+        }
+
+        if ($journal->photo) {
+            Storage::disk('public')->delete($journal->photo);
+        }
+        $journal->delete();
+
+        return response()->json(['message' => 'Jurnal PKL berhasil dihapus.']);
+    }
+
+    public function projects(Request $request): JsonResponse
+    {
+        $myStudentId = $request->user()?->student?->id;
         $projects = Project::query()
             ->with('student.user')
             ->latest()
@@ -110,6 +181,7 @@ class StudentApiController extends Controller
                 'project_url' => $p->project_url,
                 'file_url' => $p->file_url,
                 'student_name' => $p->student?->user?->name,
+                'is_owner' => $myStudentId !== null && $p->student_id === $myStudentId,
                 'description' => $p->description,
             ]);
 
@@ -159,6 +231,64 @@ class StudentApiController extends Controller
         ], 201);
     }
 
+    public function updateProject(Request $request, Project $project): JsonResponse
+    {
+        $student = $request->user()->student;
+        if (! $student || $project->student_id !== $student->id) {
+            return response()->json(['message' => 'Proyek tidak ditemukan.'], 404);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'max:3000'],
+            'category' => ['nullable', 'string', 'max:50'],
+            'project_url' => ['nullable', 'url', 'max:500'],
+            'file' => ['nullable', 'file', 'max:10240'],
+        ]);
+
+        $filePath = $project->file_path;
+        if ($request->hasFile('file')) {
+            if ($filePath) {
+                Storage::disk('public')->delete($filePath);
+            }
+            $filePath = $request->file('file')->store('projects/'.now()->format('Y-m'), 'public');
+        }
+
+        $project->update([
+            'name' => $validated['name'],
+            'category' => $validated['category'] ?? $project->category,
+            'project_url' => $validated['project_url'] ?? null,
+            'file_path' => $filePath,
+            'description' => $validated['description'],
+        ]);
+
+        return response()->json([
+            'message' => 'Proyek PKL berhasil diperbarui.',
+            'data' => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'project_url' => $project->project_url,
+                'file_url' => $project->file_url,
+                'status' => $project->status,
+            ],
+        ]);
+    }
+
+    public function destroyProject(Request $request, Project $project): JsonResponse
+    {
+        $student = $request->user()->student;
+        if (! $student || $project->student_id !== $student->id) {
+            return response()->json(['message' => 'Proyek tidak ditemukan.'], 404);
+        }
+
+        if ($project->file_path) {
+            Storage::disk('public')->delete($project->file_path);
+        }
+        $project->delete();
+
+        return response()->json(['message' => 'Proyek PKL berhasil dihapus.']);
+    }
+
     public function payments(Request $request): JsonResponse
     {
         $student = $request->user()->student;
@@ -194,6 +324,9 @@ class StudentApiController extends Controller
                 'status' => $p->status,
                 'paid_at' => $p->paid_at?->toDateString(),
                 'proof_url' => $p->proof_url,
+                'receipt_url' => $p->status === 'LUNAS'
+                    ? \Illuminate\Support\Facades\URL::signedRoute('payments.receipt.signed', ['payment' => $p->id])
+                    : null,
                 'notes' => $p->notes,
             ])->values(),
         ]);
@@ -276,7 +409,7 @@ class StudentApiController extends Controller
         $validated = $request->validate([
             'quote' => ['required', 'string', 'max:800'],
             'rating' => ['nullable', 'integer', 'min:1', 'max:5'],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'max:5120'],
         ]);
 
         $photoPath = $request->hasFile('photo')
@@ -297,5 +430,44 @@ class StudentApiController extends Controller
             'message' => 'Testimoni berhasil dikirim. Terima kasih!',
             'data' => $testimonial,
         ], 201);
+    }
+
+    public function notifications(Request $request): JsonResponse
+    {
+        $items = UserNotification::query()
+            ->where('user_id', $request->user()->id)
+            ->latest()
+            ->limit(30)
+            ->get()
+            ->map(fn (UserNotification $n) => [
+                'id' => $n->id,
+                'type' => $n->type,
+                'title' => $n->title,
+                'body' => $n->body,
+                'data' => $n->data,
+                'is_read' => $n->read_at !== null,
+                'created_at' => $n->created_at?->toIso8601String(),
+                'time_ago' => $n->created_at?->diffForHumans(),
+            ]);
+
+        $unreadCount = UserNotification::query()
+            ->where('user_id', $request->user()->id)
+            ->whereNull('read_at')
+            ->count();
+
+        return response()->json([
+            'unread_count' => $unreadCount,
+            'data' => $items,
+        ]);
+    }
+
+    public function markNotificationsRead(Request $request): JsonResponse
+    {
+        UserNotification::query()
+            ->where('user_id', $request->user()->id)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return response()->json(['message' => 'Semua notifikasi ditandai sudah dibaca.']);
     }
 }

@@ -3,12 +3,16 @@
 @section('title', 'Kelola Galeri')
 
 @section('content')
-    <div>
-        <h1 class="text-2xl font-extrabold text-ink-950 gs-display">Kelola Galeri</h1>
-        <p class="text-xs text-ink-500 mt-0.5">Dokumentasi foto kegiatan PKL dan proyek Griyasoft</p>
-    </div>
+    <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Konten Website</span>
+            <h1 class="text-2xl font-black tracking-tight mt-1">Kelola Galeri</h1>
+            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Dokumentasi foto kegiatan PKL dan proyek Griyasoft</p>
+        </div>
+        <span class="px-4 py-2 rounded-full bg-[#C8FF3E] text-[#121316] text-xs font-extrabold gs-tabular">{{ $galleries->count() }} Foto</span>
+    </section>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <x-ui.card class="h-fit">
             <h3 class="text-base font-bold text-ink-950 mb-4">Tambah Foto Galeri</h3>
             <form method="POST" action="{{ route('admin.galleries.store') }}" enctype="multipart/form-data" class="space-y-3 text-sm">
@@ -61,7 +65,9 @@
                     </form>
                 </x-ui.card>
             @empty
-                <div class="sm:col-span-2 bg-white rounded-bento border border-slate-200/80 py-10 text-center text-ink-500 text-xs">Belum ada foto galeri.</div>
+                <div class="sm:col-span-2 bg-white rounded-bento border border-slate-200/80">
+                    <x-ui.empty-state character="selfie" title="Belum ada foto galeri" subtitle="Unggah dokumentasi kegiatan PKL agar tampil di galeri." size="w-28 h-28" />
+                </div>
             @endforelse
         </div>
     </div>

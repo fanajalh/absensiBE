@@ -48,16 +48,16 @@ class Attendance extends Model
 
     public function getCheckInPhotoUrlAttribute(): ?string
     {
-        return $this->check_in_photo ? Storage::disk('public')->url($this->check_in_photo) : null;
+        return $this->check_in_photo ? asset('storage/'.$this->check_in_photo) : null;
     }
 
     public function getCheckOutPhotoUrlAttribute(): ?string
     {
-        return $this->check_out_photo ? Storage::disk('public')->url($this->check_out_photo) : null;
+        return $this->check_out_photo ? asset('storage/'.$this->check_out_photo) : null;
     }
 
     public function getAttachmentUrlAttribute(): ?string
     {
-        return $this->attachment ? Storage::disk('public')->url($this->attachment) : null;
+        return $this->attachment ? asset('storage/'.$this->attachment) : null;
     }
 }

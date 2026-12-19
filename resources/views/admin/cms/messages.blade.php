@@ -3,12 +3,16 @@
 @section('title', 'Pesan Masuk')
 
 @section('content')
-    <div>
-        <h1 class="text-2xl font-extrabold text-ink-950 gs-display">Pesan Masuk</h1>
-        <p class="text-xs text-ink-500 mt-0.5">Daftar pesan dan pertanyaan dari pengunjung website</p>
-    </div>
+    <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Konten Website</span>
+            <h1 class="text-2xl font-black tracking-tight mt-1">Pesan Masuk</h1>
+            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Daftar pesan dan pertanyaan dari pengunjung website</p>
+        </div>
+        <span class="px-4 py-2 rounded-full bg-[#C8FF3E] text-[#121316] text-xs font-extrabold gs-tabular">{{ $messages->count() }} Pesan</span>
+    </section>
 
-    <div class="bg-white rounded-bento border border-slate-200/80 overflow-x-auto">
+    <div class="bg-white rounded-[26px] overflow-x-auto">
         <table class="w-full text-left border-collapse text-sm">
             <thead>
                 <tr class="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400">
@@ -48,7 +52,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4" class="py-10 text-center text-ink-500 text-xs">Belum ada pesan masuk.</td></tr>
+                    <tr><td colspan="4"><x-ui.empty-state character="pending_approval" title="Belum ada pesan masuk" subtitle="Pesan dari form kontak website akan tampil di sini." size="w-24 h-24" /></td></tr>
                 @endforelse
             </tbody>
         </table>

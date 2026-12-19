@@ -32,6 +32,6 @@ class Journal extends Model
 
     public function getPhotoUrlAttribute(): ?string
     {
-        return $this->photo ? Storage::disk('public')->url($this->photo) : null;
+        return $this->photo ? asset('storage/'.$this->photo) : null;
     }
 }

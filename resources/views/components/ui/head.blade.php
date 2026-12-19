@@ -1,4 +1,6 @@
 {{-- Shared Griyasoft Design System Head (Plus Jakarta Sans + Blue Editorial Tokens) --}}
+<link rel="icon" type="image/png" href="{{ asset('images/logo-icon.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -42,12 +44,12 @@
                     'pill': '9999px',
                 },
                 boxShadow: {
-                    'sm': '0 1px 2px 0 rgba(9, 26, 50, 0.04)',
-                    'DEFAULT': '0 2px 6px -1px rgba(9, 26, 50, 0.05)',
-                    'md': '0 4px 12px -2px rgba(9, 26, 50, 0.06)',
-                    'lg': '0 8px 20px -6px rgba(9, 26, 50, 0.08)',
-                    'xl': '0 12px 26px -10px rgba(9, 26, 50, 0.10)',
-                    '2xl': '0 16px 32px -14px rgba(9, 26, 50, 0.12)',
+                    'sm': '0 1px 1px 0 rgba(9, 26, 50, 0.02)',
+                    'DEFAULT': '0 1px 3px 0 rgba(9, 26, 50, 0.03)',
+                    'md': '0 2px 6px -1px rgba(9, 26, 50, 0.04)',
+                    'lg': '0 4px 10px -3px rgba(9, 26, 50, 0.05)',
+                    'xl': '0 6px 14px -6px rgba(9, 26, 50, 0.06)',
+                    '2xl': '0 10px 20px -10px rgba(9, 26, 50, 0.08)',
                 },
             }
         }
@@ -69,6 +71,62 @@
     .gs-card-hover:hover {
         transform: translateY(-1px);
         border-color: #BDD4FF;
+    }
+
+    /* Polished Global Input & Typing UX */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+    select,
+    textarea {
+        transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
+    }
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):focus,
+    select:focus,
+    textarea:focus {
+        outline: none;
+        border-color: #0A74FF !important;
+        background-color: #FFFFFF !important;
+        box-shadow: 0 0 0 4px rgba(10, 116, 255, 0.12) !important;
+    }
+    .gs-field-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #0A74FF;
+        margin-bottom: 6px;
+    }
+    .gs-field-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+        background-color: #F4F7FC;
+        border: 1.5px solid transparent;
+        border-radius: 18px;
+        transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+    .gs-field-wrap:hover {
+        background-color: #EEF3FA;
+    }
+    .gs-field-wrap:focus-within {
+        background-color: #FFFFFF;
+        border-color: #0A74FF;
+        box-shadow: 0 0 0 4px rgba(10, 116, 255, 0.12);
+    }
+    .gs-field-wrap .gs-field-icon {
+        color: #475569;
+        transition: color 160ms ease, transform 160ms ease;
+    }
+    .gs-field-wrap:focus-within .gs-field-icon {
+        color: #0A74FF;
+        transform: scale(1.06);
+    }
+    .gs-field-wrap input,
+    .gs-field-wrap select,
+    .gs-field-wrap textarea {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
     }
 
     /* Custom Slim Scrollbar */
