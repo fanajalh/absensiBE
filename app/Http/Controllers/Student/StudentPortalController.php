@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentPayment;
 use App\Models\Testimonial;
 use App\Models\WorkSchedule;
+use App\Support\SecurityHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,8 @@ use Illuminate\View\View;
 
 class StudentPortalController extends Controller
 {
+    private const PROJECT_FILE_MIMES = 'pdf,zip,rar,png,jpg,jpeg,webp,doc,docx,ppt,pptx';
+
     private function resolveStudent(): Student
     {
         $user = auth()->user();
@@ -38,17 +41,23 @@ class StudentPortalController extends Controller
         }
 
         $dataUrl = $request->input('photo_data');
-        if (is_string($dataUrl) && str_starts_with($dataUrl, 'data:image/')) {
-            [$meta, $encoded] = explode(',', $dataUrl, 2) + [null, null];
-            if ($encoded) {
-                $ext = str_contains((string) $meta, 'png') ? 'png' : 'jpg';
-                $binary = base64_decode($encoded, true);
-                if ($binary !== false) {
-                    $path = $folder.'/'.Str::random(32).'.'.$ext;
-                    Storage::disk('public')->put($path, $binary);
-
-                    return $path;
+        if (is_string($dataUrl) && strlen($dataUrl) <= 7 * 1024 * 1024 && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+\/=\r\n]+)$/', $dataUrl, $matches) === 1) {
+            $binary = base64_decode($matches[2], true);
+            if ($binary !== false && strlen($binary) <= 5 * 1024 * 1024) {
+                $imgInfo = @getimagesizefromstring($binary);
+                $ext = match ($imgInfo[2] ?? null) {
+                    IMAGETYPE_JPEG => 'jpg',
+                    IMAGETYPE_PNG => 'png',
+                    IMAGETYPE_WEBP => 'webp',
+                    default => null,
+                };
+                if ($ext === null || ($imgInfo[0] ?? 0) < 160 || ($imgInfo[1] ?? 0) < 160) {
+                    return null;
                 }
+                $path = $folder.'/'.Str::random(32).'.'.$ext;
+                Storage::disk('public')->put($path, $binary);
+
+                return $path;
             }
         }
 
@@ -138,7 +147,21 @@ class StudentPortalController extends Controller
             return redirect()->route('student.dashboard')->with('success', 'Anda sudah absen masuk hari ini.');
         }
 
+        if ($existing && in_array($existing->status, ['IZIN', 'SAKIT'], true)) {
+            return back()->withErrors(['checkin' => "Anda sudah tercatat {$existing->status} hari ini."]);
+        }
+
         $schedule = WorkSchedule::active();
+        $now = now();
+
+        if ($coordError = $schedule->coordinateError((float) $validated['latitude'], (float) $validated['longitude'])) {
+            return back()->withErrors(['gps' => $coordError]);
+        }
+
+        if ($windowError = $schedule->checkInWindowError($now)) {
+            return back()->withErrors(['time' => $windowError]);
+        }
+
         $distance = $schedule->distanceMeters((float) $validated['latitude'], (float) $validated['longitude']);
 
         if ($distance > $schedule->radius_meters) {
@@ -147,14 +170,21 @@ class StudentPortalController extends Controller
             ]);
         }
 
-        $photoPath = $this->storeBase64OrFilePhoto($request, 'attendances/'.now()->format('Y-m'));
+        $photoPath = $this->storeBase64OrFilePhoto($request, 'attendances/'.$now->format('Y-m'));
         if (! $photoPath) {
-            return back()->withErrors(['photo' => 'Foto selfie wajib diambil sebelum absen masuk.']);
+            return back()->withErrors(['photo' => 'Foto selfie asli wajib diambil sebelum absen masuk.']);
         }
 
-        $now = now();
         $lateCutoff = Carbon::parse($now->toDateString().' '.$schedule->late_after);
         $status = $now->greaterThan($lateCutoff) ? 'TERLAMBAT' : 'HADIR';
+
+        $existing = Attendance::query()
+            ->where('student_id', $student->id)
+            ->whereDate('date', today())
+            ->first();
+        if ($existing && $existing->check_in_at) {
+            return back()->withErrors(['leave' => 'Anda sudah absen masuk hari ini, tidak bisa ditimpa dengan izin/sakit.']);
+        }
 
         Attendance::query()->updateOrCreate(
             ['student_id' => $student->id, 'date' => today()->toDateString()],
@@ -202,6 +232,16 @@ class StudentPortalController extends Controller
         }
 
         $schedule = WorkSchedule::active();
+        $now = now();
+
+        if ($coordError = $schedule->coordinateError((float) $validated['latitude'], (float) $validated['longitude'])) {
+            return back()->withErrors(['gps' => $coordError]);
+        }
+
+        if ($windowError = $schedule->checkOutWindowError($now)) {
+            return back()->withErrors(['time' => $windowError]);
+        }
+
         $distance = $schedule->distanceMeters((float) $validated['latitude'], (float) $validated['longitude']);
 
         if ($distance > $schedule->radius_meters) {
@@ -210,13 +250,13 @@ class StudentPortalController extends Controller
             ]);
         }
 
-        $photoPath = $this->storeBase64OrFilePhoto($request, 'attendances/'.now()->format('Y-m'));
+        $photoPath = $this->storeBase64OrFilePhoto($request, 'attendances/'.$now->format('Y-m'));
         if (! $photoPath) {
-            return back()->withErrors(['photo' => 'Foto selfie wajib diambil sebelum absen pulang.']);
+            return back()->withErrors(['photo' => 'Foto selfie asli wajib diambil sebelum absen pulang.']);
         }
 
         $attendance->update([
-            'check_out_at' => now(),
+            'check_out_at' => $now,
             'check_out_lat' => $validated['latitude'],
             'check_out_lng' => $validated['longitude'],
             'check_out_distance' => $distance,
@@ -237,6 +277,14 @@ class StudentPortalController extends Controller
             'status' => ['required', 'in:IZIN,SAKIT'],
             'notes' => ['required', 'string', 'max:500'],
         ]);
+
+        $existing = Attendance::query()
+            ->where('student_id', $student->id)
+            ->whereDate('date', today())
+            ->first();
+        if ($existing && $existing->check_in_at) {
+            return back()->withErrors(['leave' => 'Anda sudah absen masuk hari ini, tidak bisa ditimpa dengan izin/sakit.']);
+        }
 
         Attendance::query()->updateOrCreate(
             ['student_id' => $student->id, 'date' => today()->toDateString()],
@@ -275,11 +323,15 @@ class StudentPortalController extends Controller
     public function storeJournal(Request $request): RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($student->status !== 'APPROVED') {
+            return back()->withErrors(['approval' => 'Akun Anda belum disetujui Admin untuk mengisi jurnal.']);
+        }
+
         $validated = $request->validate([
             'date' => ['required', 'date'],
             'title' => ['required', 'string', 'max:255'],
-            'activity' => ['required', 'string'],
-            'obstacles' => ['nullable', 'string'],
+            'activity' => ['required', 'string', 'max:2000'],
+            'obstacles' => ['nullable', 'string', 'max:1000'],
             'progress' => ['nullable', 'integer', 'min:0', 'max:100'],
         ]);
 
@@ -310,13 +362,23 @@ class StudentPortalController extends Controller
     public function uploadPaymentProof(Request $request, StudentPayment $payment): RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($student->status !== 'APPROVED') {
+            return back()->withErrors(['approval' => 'Akun Anda belum disetujui Admin.']);
+        }
         if ($payment->student_id !== $student->id) {
             abort(403);
         }
+        if ($payment->status === 'LUNAS') {
+            return back()->withErrors(['payment' => 'Tagihan ini sudah berstatus LUNAS dan tidak dapat diubah.']);
+        }
 
         $request->validate([
-            'proof_photo' => ['required', 'image', 'max:5120'],
+            'proof_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
+
+        if ($payment->proof_photo) {
+            Storage::disk('public')->delete($payment->proof_photo);
+        }
 
         $path = $request->file('proof_photo')->store('payments/'.now()->format('Y-m'), 'public');
         $payment->update([
@@ -358,12 +420,16 @@ class StudentPortalController extends Controller
     public function storeProject(Request $request): RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($student->status !== 'APPROVED') {
+            return back()->withErrors(['approval' => 'Akun Anda belum disetujui Admin untuk mengunggah proyek.']);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:50'],
-            'project_url' => ['nullable', 'url', 'max:500'],
+            'project_url' => ['nullable', 'url:http,https', 'max:500'],
             'description' => ['required', 'string', 'max:3000'],
-            'file' => ['nullable', 'file', 'max:10240'],
+            'file' => ['nullable', 'file', 'mimes:'.self::PROJECT_FILE_MIMES, 'max:10240'],
         ]);
 
         $filePath = $request->hasFile('file')
@@ -395,6 +461,10 @@ class StudentPortalController extends Controller
     public function storeTestimonial(Request $request): RedirectResponse
     {
         $student = $this->resolveStudent();
+        if (! in_array($student->status, ['APPROVED', 'COMPLETED'], true)) {
+            return back()->withErrors(['approval' => 'Akun Anda belum disetujui Admin.']);
+        }
+
         $validated = $request->validate([
             'quote' => ['required', 'string', 'max:500'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
@@ -408,6 +478,8 @@ class StudentPortalController extends Controller
             'rating' => $validated['rating'],
             'is_featured' => false,
         ]);
+
+        SecurityHelper::forgetLandingHome();
 
         return back()->with('success', 'Terima kasih! Testimoni Anda telah dikirim.');
     }

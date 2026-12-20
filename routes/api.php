@@ -6,9 +6,9 @@ use App\Http\Controllers\Api\StudentApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     Route::get('/auth/register-options', [AuthController::class, 'registerOptions']);
-    Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::get('/attendance/config', [AttendanceController::class, 'config']);
 
     Route::middleware('auth:sanctum')->group(function () {
@@ -16,8 +16,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
         Route::get('/attendance/today', [AttendanceController::class, 'today']);
-        Route::post('/attendance/check-in', [AttendanceController::class, 'checkIn']);
-        Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut']);
+        Route::post('/attendance/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:20,1');
+        Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut'])->middleware('throttle:20,1');
         Route::get('/attendance/history', [AttendanceController::class, 'history']);
         Route::post('/attendance/leave', [AttendanceController::class, 'leave']);
         Route::post('/attendance/leave/{attendance}', [AttendanceController::class, 'updateLeave']);

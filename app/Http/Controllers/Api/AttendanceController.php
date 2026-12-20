@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Student;
 use App\Models\WorkSchedule;
+use App\Support\SecurityHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 class AttendanceController extends Controller
 {
@@ -34,6 +37,7 @@ class AttendanceController extends Controller
 
         return response()->json([
             'date' => today()->toDateString(),
+            'server_time' => now()->toIso8601String(),
             'has_checked_in' => (bool) $attendance?->check_in_at,
             'has_checked_out' => (bool) $attendance?->check_out_at,
             'attendance' => $attendance ? self::formatAttendance($attendance) : null,
@@ -51,23 +55,40 @@ class AttendanceController extends Controller
         $validated = $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'photo' => ['required', 'image', 'max:5120'],
+            'gps_accuracy' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'is_mocked' => ['nullable', 'boolean'],
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:min_width=160,min_height=160', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $existing = Attendance::query()
-            ->where('student_id', $student->id)
-            ->whereDate('date', today())
-            ->first();
-
-        if ($existing && $existing->check_in_at) {
+        if (! empty($validated['is_mocked'])) {
             return response()->json([
-                'message' => 'Anda sudah melakukan absen masuk hari ini.',
-                'attendance' => self::formatAttendance($existing),
+                'message' => 'Fake GPS / Mock Location terdeteksi. Presensi ditolak.',
+            ], 422);
+        }
+
+        if (isset($validated['gps_accuracy']) && (float) $validated['gps_accuracy'] > 120) {
+            $acc = (int) round((float) $validated['gps_accuracy']);
+
+            return response()->json([
+                'message' => "Akurasi GPS terlalu rendah (±{$acc}m). Pindah ke area terbuka lalu coba lagi.",
             ], 422);
         }
 
         $schedule = WorkSchedule::active();
+        $now = now();
+
+        if ($coordError = $schedule->coordinateError((float) $validated['latitude'], (float) $validated['longitude'])) {
+            return response()->json(['message' => $coordError], 422);
+        }
+
+        if ($windowError = $schedule->checkInWindowError($now)) {
+            return response()->json([
+                'message' => $windowError,
+                'server_time' => $now->toIso8601String(),
+            ], 422);
+        }
+
         $distance = $schedule->distanceMeters((float) $validated['latitude'], (float) $validated['longitude']);
 
         if ($distance > $schedule->radius_meters) {
@@ -78,33 +99,59 @@ class AttendanceController extends Controller
             ], 422);
         }
 
-        $photoPath = $request->file('photo')->store('attendances/'.now()->format('Y-m'), 'public');
-        $now = now();
-        $lateCutoff = Carbon::parse($now->toDateString().' '.$schedule->late_after);
-        $status = $now->greaterThan($lateCutoff) ? 'TERLAMBAT' : 'HADIR';
+        $lock = Cache::lock('attendance_checkin_'.$student->id, 5);
+        if (! $lock->get()) {
+            return response()->json(['message' => 'Permintaan absen sedang diproses. Tunggu sebentar.'], 429);
+        }
 
-        $attendance = Attendance::query()->updateOrCreate(
-            [
-                'student_id' => $student->id,
-                'date' => today()->toDateString(),
-            ],
-            [
-                'check_in_at' => $now,
-                'check_in_lat' => $validated['latitude'],
-                'check_in_lng' => $validated['longitude'],
-                'check_in_distance' => $distance,
-                'check_in_photo' => $photoPath,
-                'status' => $status,
-                'notes' => $validated['notes'] ?? null,
-            ]
-        );
+        try {
+            $existing = Attendance::query()
+                ->where('student_id', $student->id)
+                ->whereDate('date', today())
+                ->first();
 
-        return response()->json([
-            'message' => $status === 'TERLAMBAT'
-                ? 'Absen masuk berhasil tercatat (Terlambat).'
-                : 'Absen masuk berhasil tercatat.',
-            'attendance' => self::formatAttendance($attendance),
-        ], 201);
+            if ($existing && $existing->check_in_at) {
+                return response()->json([
+                    'message' => 'Anda sudah melakukan absen masuk hari ini.',
+                    'attendance' => self::formatAttendance($existing),
+                ], 422);
+            }
+
+            if ($existing && in_array($existing->status, ['IZIN', 'SAKIT'], true)) {
+                return response()->json([
+                    'message' => "Anda sudah tercatat {$existing->status} hari ini. Hapus pengajuan izin/sakit dulu jika ingin absen masuk.",
+                ], 422);
+            }
+
+            $photoPath = $request->file('photo')->store('attendances/'.$now->format('Y-m'), 'public');
+            $lateCutoff = Carbon::parse($now->toDateString().' '.$schedule->late_after);
+            $status = $now->greaterThan($lateCutoff) ? 'TERLAMBAT' : 'HADIR';
+
+            $attendance = Attendance::query()->updateOrCreate(
+                [
+                    'student_id' => $student->id,
+                    'date' => today()->toDateString(),
+                ],
+                [
+                    'check_in_at' => $now,
+                    'check_in_lat' => $validated['latitude'],
+                    'check_in_lng' => $validated['longitude'],
+                    'check_in_distance' => $distance,
+                    'check_in_photo' => $photoPath,
+                    'status' => $status,
+                    'notes' => $validated['notes'] ?? null,
+                ]
+            );
+
+            return response()->json([
+                'message' => $status === 'TERLAMBAT'
+                    ? 'Absen masuk berhasil tercatat (Terlambat).'
+                    : 'Absen masuk berhasil tercatat.',
+                'attendance' => self::formatAttendance($attendance),
+            ], 201);
+        } finally {
+            $lock->release();
+        }
     }
 
     public function checkOut(Request $request): JsonResponse
@@ -117,29 +164,40 @@ class AttendanceController extends Controller
         $validated = $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'photo' => ['required', 'image', 'max:5120'],
+            'gps_accuracy' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'is_mocked' => ['nullable', 'boolean'],
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:min_width=160,min_height=160', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $attendance = Attendance::query()
-            ->where('student_id', $student->id)
-            ->whereDate('date', today())
-            ->first();
-
-        if (! $attendance || ! $attendance->check_in_at) {
+        if (! empty($validated['is_mocked'])) {
             return response()->json([
-                'message' => 'Anda belum melakukan absen masuk hari ini.',
+                'message' => 'Fake GPS / Mock Location terdeteksi. Presensi ditolak.',
             ], 422);
         }
 
-        if ($attendance->check_out_at) {
+        if (isset($validated['gps_accuracy']) && (float) $validated['gps_accuracy'] > 120) {
+            $acc = (int) round((float) $validated['gps_accuracy']);
+
             return response()->json([
-                'message' => 'Anda sudah melakukan absen pulang hari ini.',
-                'attendance' => self::formatAttendance($attendance),
+                'message' => "Akurasi GPS terlalu rendah (±{$acc}m). Pindah ke area terbuka lalu coba lagi.",
             ], 422);
         }
 
         $schedule = WorkSchedule::active();
+        $now = now();
+
+        if ($coordError = $schedule->coordinateError((float) $validated['latitude'], (float) $validated['longitude'])) {
+            return response()->json(['message' => $coordError], 422);
+        }
+
+        if ($windowError = $schedule->checkOutWindowError($now)) {
+            return response()->json([
+                'message' => $windowError,
+                'server_time' => $now->toIso8601String(),
+            ], 422);
+        }
+
         $distance = $schedule->distanceMeters((float) $validated['latitude'], (float) $validated['longitude']);
 
         if ($distance > $schedule->radius_meters) {
@@ -150,21 +208,48 @@ class AttendanceController extends Controller
             ], 422);
         }
 
-        $photoPath = $request->file('photo')->store('attendances/'.now()->format('Y-m'), 'public');
+        $lock = Cache::lock('attendance_checkout_'.$student->id, 5);
+        if (! $lock->get()) {
+            return response()->json(['message' => 'Permintaan absen pulang sedang diproses. Tunggu sebentar.'], 429);
+        }
 
-        $attendance->update([
-            'check_out_at' => now(),
-            'check_out_lat' => $validated['latitude'],
-            'check_out_lng' => $validated['longitude'],
-            'check_out_distance' => $distance,
-            'check_out_photo' => $photoPath,
-            'notes' => $validated['notes'] ?? $attendance->notes,
-        ]);
+        try {
+            $attendance = Attendance::query()
+                ->where('student_id', $student->id)
+                ->whereDate('date', today())
+                ->first();
 
-        return response()->json([
-            'message' => 'Absen pulang berhasil tercatat.',
-            'attendance' => self::formatAttendance($attendance->fresh()),
-        ]);
+            if (! $attendance || ! $attendance->check_in_at) {
+                return response()->json([
+                    'message' => 'Anda belum melakukan absen masuk hari ini.',
+                ], 422);
+            }
+
+            if ($attendance->check_out_at) {
+                return response()->json([
+                    'message' => 'Anda sudah melakukan absen pulang hari ini.',
+                    'attendance' => self::formatAttendance($attendance),
+                ], 422);
+            }
+
+            $photoPath = $request->file('photo')->store('attendances/'.$now->format('Y-m'), 'public');
+
+            $attendance->update([
+                'check_out_at' => $now,
+                'check_out_lat' => $validated['latitude'],
+                'check_out_lng' => $validated['longitude'],
+                'check_out_distance' => $distance,
+                'check_out_photo' => $photoPath,
+                'notes' => $validated['notes'] ?? $attendance->notes,
+            ]);
+
+            return response()->json([
+                'message' => 'Absen pulang berhasil tercatat.',
+                'attendance' => self::formatAttendance($attendance->fresh()),
+            ]);
+        } finally {
+            $lock->release();
+        }
     }
 
     public function history(Request $request): JsonResponse
@@ -174,12 +259,20 @@ class AttendanceController extends Controller
             return $student;
         }
 
-        $month = $request->string('month')->toString() ?: now()->format('Y-m');
+        $monthInput = $request->string('month')->trim()->toString();
+        $monthRange = SecurityHelper::parseMonthRange($monthInput);
+        if ($monthRange === null) {
+            $month = now()->format('Y-m');
+            $monthRange = SecurityHelper::parseMonthRange($month);
+        } else {
+            $month = $monthInput;
+        }
+
         $perPage = min(50, max(5, (int) $request->input('per_page', 15)));
 
         $baseQuery = Attendance::query()
             ->where('student_id', $student->id)
-            ->where('date', 'like', $month.'%');
+            ->whereBetween('date', $monthRange);
 
         $counts = (clone $baseQuery)
             ->selectRaw('status, count(*) as total')
@@ -225,10 +318,32 @@ class AttendanceController extends Controller
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
         ]);
 
-        $start = Carbon::parse($validated['start_date'] ?? $validated['date'] ?? today());
-        $end = isset($validated['end_date']) ? Carbon::parse($validated['end_date']) : $start->copy();
+        $start = Carbon::parse($validated['start_date'] ?? $validated['date'] ?? today())->startOfDay();
+        $end = isset($validated['end_date']) ? Carbon::parse($validated['end_date'])->startOfDay() : $start->copy();
+        if ($end->lt($start)) {
+            return response()->json([
+                'message' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+            ], 422);
+        }
+        if ($start->lt(today()->subDays(3))) {
+            return response()->json([
+                'message' => 'Pengajuan izin/sakit tidak boleh mundur lebih dari 3 hari dari hari ini.',
+            ], 422);
+        }
         if ($start->diffInDays($end) > 30) {
             $end = $start->copy()->addDays(30);
+        }
+
+        // Prevent overwriting days that already have real check-in attendance (e.g. turning TERLAMBAT into IZIN).
+        $alreadyCheckedIn = Attendance::query()
+            ->where('student_id', $student->id)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->whereNotNull('check_in_at')
+            ->exists();
+        if ($alreadyCheckedIn) {
+            return response()->json([
+                'message' => 'Tanggal yang dipilih sudah memiliki catatan presensi masuk, tidak bisa ditimpa dengan izin/sakit.',
+            ], 422);
         }
 
         $attachmentPath = $request->hasFile('attachment')
@@ -271,6 +386,9 @@ class AttendanceController extends Controller
         if ($attendance->student_id !== $student->id || ! in_array($attendance->status, ['IZIN', 'SAKIT'], true)) {
             return response()->json(['message' => 'Pengajuan izin/sakit tidak ditemukan.'], 404);
         }
+        if ($attendance->date && $attendance->date->lt(today())) {
+            return response()->json(['message' => 'Pengajuan izin/sakit pada tanggal yang sudah lewat tidak dapat diubah.'], 422);
+        }
 
         $validated = $request->validate([
             'date' => ['nullable', 'date'],
@@ -279,16 +397,34 @@ class AttendanceController extends Controller
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
         ]);
 
+        $targetDate = isset($validated['date'])
+            ? Carbon::parse($validated['date'])->toDateString()
+            : $attendance->date?->toDateString();
+
+        if ($targetDate && $targetDate !== $attendance->date?->toDateString()) {
+            $conflict = Attendance::query()
+                ->where('student_id', $student->id)
+                ->whereDate('date', $targetDate)
+                ->whereKeyNot($attendance->id)
+                ->exists();
+
+            if ($conflict) {
+                return response()->json([
+                    'message' => 'Sudah ada catatan presensi/izin pada tanggal tersebut.',
+                ], 422);
+            }
+        }
+
         $attachmentPath = $attendance->attachment;
         if ($request->hasFile('attachment')) {
             if ($attachmentPath) {
-                \Illuminate\Support\Facades\Storage::disk('public')->delete($attachmentPath);
+                Storage::disk('public')->delete($attachmentPath);
             }
             $attachmentPath = $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'public');
         }
 
         $attendance->update([
-            'date' => isset($validated['date']) ? Carbon::parse($validated['date'])->toDateString() : $attendance->date?->toDateString(),
+            'date' => $targetDate,
             'status' => $validated['status'],
             'notes' => $validated['notes'],
             'attachment' => $attachmentPath,
@@ -309,9 +445,12 @@ class AttendanceController extends Controller
         if ($attendance->student_id !== $student->id || ! in_array($attendance->status, ['IZIN', 'SAKIT'], true)) {
             return response()->json(['message' => 'Pengajuan izin/sakit tidak ditemukan.'], 404);
         }
+        if ($attendance->date && $attendance->date->lt(today())) {
+            return response()->json(['message' => 'Pengajuan izin/sakit pada tanggal yang sudah lewat tidak dapat dihapus.'], 422);
+        }
 
         if ($attendance->attachment) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($attendance->attachment);
+            Storage::disk('public')->delete($attendance->attachment);
         }
         $attendance->delete();
 

@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class WorkSchedule extends Model
 {
+    public const ACTIVE_CACHE_KEY = 'work_schedule:active';
+
     protected $fillable = [
         'name',
         'office_address',
@@ -19,6 +23,12 @@ class WorkSchedule extends Model
         'is_active',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => Cache::forget(self::ACTIVE_CACHE_KEY));
+        static::deleted(fn () => Cache::forget(self::ACTIVE_CACHE_KEY));
+    }
+
     protected function casts(): array
     {
         return [
@@ -31,20 +41,75 @@ class WorkSchedule extends Model
 
     public static function active(): self
     {
-        return static::query()->where('is_active', true)->first()
-            ?? static::query()->first()
-            ?? new self([
-                'name' => 'Kantor Utama Griyasoft',
-                'office_address' => 'Banjarnegara, Jawa Tengah',
-                'latitude' => -7.3900000,
-                'longitude' => 109.6900000,
-                'radius_meters' => 100,
-                'check_in_start' => '07:00:00',
-                'check_in_end' => '09:00:00',
-                'late_after' => '08:00:00',
-                'check_out_start' => '16:00:00',
-                'is_active' => true,
-            ]);
+        return Cache::remember(self::ACTIVE_CACHE_KEY, now()->addMinutes(10), function () {
+            return static::query()->where('is_active', true)->first()
+                ?? static::query()->first()
+                ?? new self([
+                    'name' => 'Kantor Utama Griyasoft',
+                    'office_address' => 'Banjarnegara, Jawa Tengah',
+                    'latitude' => -7.3900000,
+                    'longitude' => 109.6900000,
+                    'radius_meters' => 100,
+                    'check_in_start' => '07:00:00',
+                    'check_in_end' => '09:00:00',
+                    'late_after' => '08:00:00',
+                    'check_out_start' => '16:00:00',
+                    'is_active' => true,
+                ]);
+        });
+    }
+
+    /**
+     * Validate that check-in happens strictly within the configured server-time window.
+     */
+    public function checkInWindowError(Carbon $now): ?string
+    {
+        $date = $now->toDateString();
+        $startStr = trim((string) ($this->check_in_start ?? ''));
+        $endStr = trim((string) ($this->check_in_end ?? ''));
+
+        if ($startStr !== '') {
+            $start = Carbon::parse($date.' '.$startStr);
+            if ($now->lessThan($start)) {
+                return 'Absen masuk belum dibuka. Jam masuk dimulai pukul '.$start->format('H:i').' WIB.';
+            }
+            if ($endStr !== '') {
+                $end = Carbon::parse($date.' '.$endStr);
+                if ($end->greaterThan($start) && $now->greaterThan($end)) {
+                    return 'Waktu absen masuk hari ini sudah berakhir (batas '.$end->format('H:i').' WIB).';
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Validate that check-out is only allowed at or after check_out_start (server time).
+     */
+    public function checkOutWindowError(Carbon $now): ?string
+    {
+        $outStr = trim((string) ($this->check_out_start ?? ''));
+        if ($outStr !== '') {
+            $outStart = Carbon::parse($now->toDateString().' '.$outStr);
+            if ($now->lessThan($outStart)) {
+                return 'Belum waktunya absen pulang. Absen pulang baru dibuka mulai pukul '.$outStart->format('H:i').' WIB.';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Reject invalid / zeroed coordinates.
+     */
+    public function coordinateError(float $lat, float $lng): ?string
+    {
+        if (abs($lat) < 0.0001 && abs($lng) < 0.0001) {
+            return 'Koordinat GPS tidak valid (0, 0). Aktifkan GPS asli perangkat Anda.';
+        }
+
+        return null;
     }
 
     /**
