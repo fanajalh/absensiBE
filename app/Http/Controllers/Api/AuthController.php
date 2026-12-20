@@ -20,9 +20,10 @@ class AuthController extends Controller
 {
     public function registerOptions(): JsonResponse
     {
-        $payload = Cache::remember(SecurityHelper::REGISTER_OPTIONS_CACHE, now()->addMinutes(10), fn () => [
-            'schools' => School::query()->orderBy('name')->get(['id', 'name']),
-            'majors' => Major::query()->orderBy('name')->get(['id', 'name', 'code']),
+        // Cache plain arrays only so Laravel 13 serializable_classes=false never corrupts collections.
+        $payload = Cache::remember(SecurityHelper::REGISTER_OPTIONS_CACHE, now()->addMinutes(10), fn (): array => [
+            'schools' => School::query()->orderBy('name')->get(['id', 'name'])->toArray(),
+            'majors' => Major::query()->orderBy('name')->get(['id', 'name', 'code'])->toArray(),
         ]);
 
         return response()->json($payload);

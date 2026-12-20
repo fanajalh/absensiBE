@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 class WorkSchedule extends Model
 {
-    public const ACTIVE_CACHE_KEY = 'work_schedule:active';
+    public const ACTIVE_CACHE_KEY = 'work_schedule:active:v2';
 
     protected $fillable = [
         'name',
@@ -41,7 +41,32 @@ class WorkSchedule extends Model
 
     public static function active(): self
     {
-        return Cache::remember(self::ACTIVE_CACHE_KEY, now()->addMinutes(10), function () {
+        // Cache plain array only — Laravel 13 disables PHP class unserialization in cache by default.
+        $attrs = Cache::remember(self::ACTIVE_CACHE_KEY, now()->addMinutes(10), function (): array {
+            $record = static::query()->where('is_active', true)->first()
+                ?? static::query()->first();
+
+            if ($record) {
+                return $record->getAttributes();
+            }
+
+            return [
+                'name' => 'Kantor Utama Griyasoft',
+                'office_address' => 'Banjarnegara, Jawa Tengah',
+                'latitude' => -7.3900000,
+                'longitude' => 109.6900000,
+                'radius_meters' => 100,
+                'check_in_start' => '07:00:00',
+                'check_in_end' => '09:00:00',
+                'late_after' => '08:00:00',
+                'check_out_start' => '16:00:00',
+                'is_active' => true,
+            ];
+        });
+
+        if (! is_array($attrs)) {
+            Cache::forget(self::ACTIVE_CACHE_KEY);
+
             return static::query()->where('is_active', true)->first()
                 ?? static::query()->first()
                 ?? new self([
@@ -56,7 +81,13 @@ class WorkSchedule extends Model
                     'check_out_start' => '16:00:00',
                     'is_active' => true,
                 ]);
-        });
+        }
+
+        $model = new self;
+        $model->setRawAttributes($attrs, true);
+        $model->exists = ! empty($attrs['id']);
+
+        return $model;
     }
 
     /**

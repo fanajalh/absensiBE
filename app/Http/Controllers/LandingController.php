@@ -43,39 +43,39 @@ class LandingController extends Controller
 
     public function index(): View
     {
-        $cached = Cache::remember(SecurityHelper::LANDING_HOME_CACHE, now()->addMinutes(2), function () {
+        // Cache plain scalar stats only so Laravel 13 serializable_classes=false never corrupts Eloquent models.
+        $stats = Cache::remember(SecurityHelper::LANDING_HOME_CACHE, now()->addMinutes(2), function (): array {
             $studentCounts = Student::query()
                 ->selectRaw('status, count(*) as total')
                 ->groupBy('status')
                 ->pluck('total', 'status');
 
             return [
-                'stats' => [
-                    'students' => (int) $studentCounts->sum(),
-                    'alumni' => (int) ($studentCounts['COMPLETED'] ?? 0),
-                    'mentors' => Mentor::query()->where('is_active', true)->count(),
-                    'schools' => School::query()->count(),
-                    'present_today' => Attendance::query()
-                        ->whereDate('date', today())
-                        ->whereIn('status', ['HADIR', 'TERLAMBAT'])
-                        ->count(),
-                    'projects' => 12,
-                ],
-                'dbProducts' => Product::query()->where('is_active', true)->latest()->take(4)->get(),
-                'dbArticles' => Article::query()->where('is_published', true)->latest('published_at')->latest()->take(3)->get(),
-                'dbTestimonials' => Testimonial::query()->where('is_featured', true)->latest()->take(6)->get(),
+                'students' => (int) $studentCounts->sum(),
+                'alumni' => (int) ($studentCounts['COMPLETED'] ?? 0),
+                'mentors' => Mentor::query()->where('is_active', true)->count(),
+                'schools' => School::query()->count(),
+                'present_today' => Attendance::query()
+                    ->whereDate('date', today())
+                    ->whereIn('status', ['HADIR', 'TERLAMBAT'])
+                    ->count(),
+                'projects' => 12,
             ];
         });
+
+        $dbProducts = Product::query()->where('is_active', true)->latest()->take(4)->get();
+        $dbArticles = Article::query()->where('is_published', true)->latest('published_at')->latest()->take(3)->get();
+        $dbTestimonials = Testimonial::query()->where('is_featured', true)->latest()->take(6)->get();
 
         [$apkUrl, $apkMeta] = $this->getApkData();
 
         return view('landing.index', [
-            'stats' => $cached['stats'],
+            'stats' => $stats,
             'apkUrl' => $apkUrl,
             'apkMeta' => $apkMeta,
-            'dbProducts' => $cached['dbProducts'],
-            'dbArticles' => $cached['dbArticles'],
-            'dbTestimonials' => $cached['dbTestimonials'],
+            'dbProducts' => $dbProducts,
+            'dbArticles' => $dbArticles,
+            'dbTestimonials' => $dbTestimonials,
         ]);
     }
 

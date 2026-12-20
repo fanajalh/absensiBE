@@ -9,8 +9,8 @@ use Illuminate\Support\Str;
 
 class SecurityHelper
 {
-    public const REGISTER_OPTIONS_CACHE = 'register_options:v1';
-    public const LANDING_HOME_CACHE = 'landing:home:v1';
+    public const REGISTER_OPTIONS_CACHE = 'register_options:v2';
+    public const LANDING_HOME_CACHE = 'landing:home:v2';
     public const ADMIN_STUDENT_COUNT_CACHE = 'admin:student_count';
 
     /**
