@@ -32,17 +32,27 @@ class AnalyticsController extends Controller
             default => today()->subDays(29),
         };
 
-        $totalStudents = Student::query()->count();
-        $approvedStudents = Student::query()->where('status', 'APPROVED')->count();
-        $pendingStudents = Student::query()->where('status', 'PENDING')->count();
-        $completedStudents = Student::query()->where('status', 'COMPLETED')->count();
+        $studentStatusCounts = Student::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
-        // Attendance summary in selected range
+        $totalStudents = (int) $studentStatusCounts->sum();
+        $approvedStudents = (int) ($studentStatusCounts['APPROVED'] ?? 0);
+        $pendingStudents = (int) ($studentStatusCounts['PENDING'] ?? 0);
+        $completedStudents = (int) ($studentStatusCounts['COMPLETED'] ?? 0);
+
+        // Attendance summary in selected range (single grouped query)
         $attendanceBase = Attendance::query()->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()]);
-        $hadirCount = (clone $attendanceBase)->where('status', 'HADIR')->count();
-        $terlambatCount = (clone $attendanceBase)->where('status', 'TERLAMBAT')->count();
-        $izinCount = (clone $attendanceBase)->where('status', 'IZIN')->count();
-        $sakitCount = (clone $attendanceBase)->where('status', 'SAKIT')->count();
+        $attendanceStatusCounts = (clone $attendanceBase)
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $hadirCount = (int) ($attendanceStatusCounts['HADIR'] ?? 0);
+        $terlambatCount = (int) ($attendanceStatusCounts['TERLAMBAT'] ?? 0);
+        $izinCount = (int) ($attendanceStatusCounts['IZIN'] ?? 0);
+        $sakitCount = (int) ($attendanceStatusCounts['SAKIT'] ?? 0);
         $totalLogs = $hadirCount + $terlambatCount + $izinCount + $sakitCount;
 
         $presentCount = $hadirCount + $terlambatCount;
@@ -105,38 +115,47 @@ class AnalyticsController extends Controller
             ->take(6)
             ->get();
 
-        // Mentor load & student attendance performance
-        $mentorStats = Mentor::query()
+        // Mentor load & student attendance performance (N+1 eliminated via single grouped query)
+        $mentors = Mentor::query()
             ->withCount('students')
-            ->with(['students' => fn ($q) => $q->where('status', 'APPROVED')])
+            ->with(['students' => fn ($q) => $q->where('status', 'APPROVED')->select(['id', 'mentor_id'])])
             ->orderByDesc('students_count')
-            ->get()
-            ->map(function (Mentor $mentor) use ($startDate, $endDate) {
-                $studentIds = $mentor->students->pluck('id');
-                $present = 0;
-                $late = 0;
-                if ($studentIds->isNotEmpty()) {
-                    $present = Attendance::query()
-                        ->whereIn('student_id', $studentIds)
-                        ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
-                        ->whereIn('status', ['HADIR', 'TERLAMBAT'])
-                        ->count();
-                    $late = Attendance::query()
-                        ->whereIn('student_id', $studentIds)
-                        ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
-                        ->where('status', 'TERLAMBAT')
-                        ->count();
-                }
+            ->get();
 
-                return [
-                    'name' => $mentor->name,
-                    'division' => $mentor->division ?: 'Umum',
-                    'students_count' => $mentor->students_count,
-                    'present_count' => $present,
-                    'late_count' => $late,
-                    'is_active' => $mentor->is_active,
-                ];
-            });
+        $allMentorStudentIds = $mentors->flatMap(fn (Mentor $m) => $m->students->pluck('id'))->unique()->values();
+        $attendanceByStudent = $allMentorStudentIds->isEmpty()
+            ? collect()
+            : Attendance::query()
+                ->whereIn('student_id', $allMentorStudentIds)
+                ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+                ->whereIn('status', ['HADIR', 'TERLAMBAT'])
+                ->selectRaw('student_id, status, count(*) as total')
+                ->groupBy('student_id', 'status')
+                ->get()
+                ->groupBy('student_id');
+
+        $mentorStats = $mentors->map(function (Mentor $mentor) use ($attendanceByStudent) {
+            $present = 0;
+            $late = 0;
+            foreach ($mentor->students as $st) {
+                foreach ($attendanceByStudent->get($st->id, collect()) as $row) {
+                    $cnt = (int) $row->total;
+                    $present += $cnt;
+                    if ($row->status === 'TERLAMBAT') {
+                        $late += $cnt;
+                    }
+                }
+            }
+
+            return [
+                'name' => $mentor->name,
+                'division' => $mentor->division ?: 'Umum',
+                'students_count' => $mentor->students_count,
+                'present_count' => $present,
+                'late_count' => $late,
+                'is_active' => $mentor->is_active,
+            ];
+        });
 
         // Top disciplined students & students needing attention
         $studentAttendance = Student::query()
@@ -166,21 +185,36 @@ class AnalyticsController extends Controller
             ->take(5)
             ->values();
 
-        // Operations, Journals & Finance summary
+        // Operations, Journals & Finance summary (single grouped query per table)
+        $projectStatusCounts = Project::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         $projectStats = [
-            'total' => Project::query()->count(),
-            'planning' => Project::query()->where('status', 'PLANNING')->count(),
-            'ongoing' => Project::query()->where('status', 'ONGOING')->count(),
-            'completed' => Project::query()->where('status', 'COMPLETED')->count(),
+            'total' => (int) $projectStatusCounts->sum(),
+            'planning' => (int) ($projectStatusCounts['PLANNING'] ?? 0),
+            'ongoing' => (int) ($projectStatusCounts['ONGOING'] ?? 0),
+            'completed' => (int) ($projectStatusCounts['COMPLETED'] ?? 0),
         ];
+
+        $paymentSums = StudentPayment::query()
+            ->selectRaw('status, sum(amount) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
         $paymentStats = [
-            'lunas' => (int) StudentPayment::query()->where('status', 'LUNAS')->sum('amount'),
-            'belum' => (int) StudentPayment::query()->whereIn('status', ['BELUM', 'PENDING', 'WAITING'])->sum('amount'),
+            'lunas' => (int) ($paymentSums['LUNAS'] ?? 0),
+            'belum' => (int) (($paymentSums['BELUM'] ?? 0) + ($paymentSums['PENDING'] ?? 0) + ($paymentSums['WAITING'] ?? 0)),
         ];
 
-        $cashIn = (int) Cashbook::query()->where('type', 'MASUK')->sum('amount');
-        $cashOut = (int) Cashbook::query()->where('type', 'KELUAR')->sum('amount');
+        $cashSums = Cashbook::query()
+            ->selectRaw('type, sum(amount) as total')
+            ->groupBy('type')
+            ->pluck('total', 'type');
+
+        $cashIn = (int) ($cashSums['MASUK'] ?? 0);
+        $cashOut = (int) ($cashSums['KELUAR'] ?? 0);
         $cashStats = [
             'masuk' => $cashIn,
             'keluar' => $cashOut,

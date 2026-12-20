@@ -7,6 +7,7 @@ use App\Models\Major;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\SecurityHelper;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,7 @@ class AuthController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
+        $credentials['email'] = strtolower(trim($credentials['email']));
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $user = Auth::user();
@@ -113,11 +115,13 @@ class AuthController extends Controller
             $schoolId = $validated['school_id'] ?? null;
             if (! $schoolId && ! empty($validated['school_name'])) {
                 $schoolId = School::query()->firstOrCreate(['name' => trim($validated['school_name'])])->id;
+                SecurityHelper::forgetRegisterOptions();
             }
 
             $majorId = $validated['major_id'] ?? null;
             if (! $majorId && ! empty($validated['major_name'])) {
                 $majorId = Major::query()->firstOrCreate(['name' => trim($validated['major_name'])])->id;
+                SecurityHelper::forgetRegisterOptions();
             }
 
             $startDate = Carbon::parse($validated['start_date']);
@@ -125,7 +129,7 @@ class AuthController extends Controller
 
             $user = User::query()->create([
                 'name' => trim($validated['name']),
-                'email' => trim($validated['email']),
+                'email' => strtolower(trim($validated['email'])),
                 'password' => Hash::make($validated['password']),
                 'role' => 'siswa',
                 'phone' => trim($validated['phone']),
@@ -144,6 +148,8 @@ class AuthController extends Controller
                 'end_date' => $endDate->toDateString(),
                 'status' => 'PENDING',
             ]);
+
+            SecurityHelper::forgetAdminCounts();
 
             return $user;
         });

@@ -8,9 +8,12 @@ use App\Models\Mentor;
 use App\Models\School;
 use App\Models\User;
 use App\Models\WorkSchedule;
+use App\Support\SecurityHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MasterController extends Controller
@@ -26,32 +29,42 @@ class MasterController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'unique:mentors,email'],
+            'email' => ['required', 'email', 'unique:mentors,email', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'division' => ['nullable', 'string', 'max:100'],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', 'string', 'min:8'],
         ]);
 
-        $user = User::query()->firstOrCreate(
-            ['email' => $validated['email']],
-            [
-                'name' => $validated['name'],
-                'password' => Hash::make($validated['password'] ?: 'password123'),
+        $email = strtolower(trim($validated['email']));
+        $generatedPassword = empty($validated['password']) ? Str::password(12, symbols: false) : null;
+        $plainPassword = $generatedPassword ?? $validated['password'];
+
+        DB::transaction(function () use ($validated, $email, $plainPassword) {
+            $user = User::query()->create([
+                'name' => trim($validated['name']),
+                'email' => $email,
+                'password' => Hash::make($plainPassword),
                 'role' => 'mentor',
                 'phone' => $validated['phone'] ?? null,
-            ]
-        );
+            ]);
 
-        Mentor::query()->create([
-            'user_id' => $user->id,
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'] ?? null,
-            'division' => $validated['division'] ?? null,
-            'is_active' => true,
-        ]);
+            Mentor::query()->create([
+                'user_id' => $user->id,
+                'name' => trim($validated['name']),
+                'email' => $email,
+                'phone' => $validated['phone'] ?? null,
+                'division' => $validated['division'] ?? null,
+                'is_active' => true,
+            ]);
+        });
 
-        return back()->with('success', 'Mentor & akun login mentor berhasil ditambahkan.');
+        SecurityHelper::forgetLandingHome();
+
+        $msg = $generatedPassword
+            ? "Mentor berhasil ditambahkan. Password sementara (catat sekarang): {$generatedPassword}"
+            : 'Mentor & akun login mentor berhasil ditambahkan.';
+
+        return back()->with('success', $msg);
     }
 
     public function destroyMentor(Mentor $mentor): RedirectResponse
@@ -60,8 +73,11 @@ class MasterController extends Controller
         $mentor->delete();
 
         if ($user && $user->isMentor()) {
+            $user->tokens()->delete();
             $user->delete();
         }
+
+        SecurityHelper::forgetLandingHome();
 
         return back()->with('success', 'Mentor & akun login berhasil dihapus.');
     }
@@ -83,6 +99,8 @@ class MasterController extends Controller
         ]);
 
         School::query()->create($validated);
+        SecurityHelper::forgetRegisterOptions();
+        SecurityHelper::forgetLandingHome();
 
         return back()->with('success', 'Sekolah partner berhasil ditambahkan.');
     }
@@ -90,6 +108,8 @@ class MasterController extends Controller
     public function destroySchool(School $school): RedirectResponse
     {
         $school->delete();
+        SecurityHelper::forgetRegisterOptions();
+        SecurityHelper::forgetLandingHome();
 
         return back()->with('success', 'Sekolah berhasil dihapus.');
     }
@@ -109,6 +129,7 @@ class MasterController extends Controller
         ]);
 
         Major::query()->create($validated);
+        SecurityHelper::forgetRegisterOptions();
 
         return back()->with('success', 'Program keahlian berhasil ditambahkan.');
     }
@@ -116,6 +137,7 @@ class MasterController extends Controller
     public function destroyMajor(Major $major): RedirectResponse
     {
         $major->delete();
+        SecurityHelper::forgetRegisterOptions();
 
         return back()->with('success', 'Program keahlian berhasil dihapus.');
     }
@@ -135,10 +157,10 @@ class MasterController extends Controller
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'radius_meters' => ['required', 'integer', 'min:10', 'max:5000'],
-            'check_in_start' => ['required', 'string'],
-            'check_in_end' => ['required', 'string'],
-            'late_after' => ['required', 'string'],
-            'check_out_start' => ['required', 'string'],
+            'check_in_start' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'check_in_end' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'late_after' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'check_out_start' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
         ]);
 
         $schedule = WorkSchedule::query()->where('is_active', true)->first();
@@ -169,8 +191,8 @@ class MasterController extends Controller
         ]);
 
         $user = User::query()->create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
             'phone' => $validated['phone'] ?? null,
@@ -200,6 +222,7 @@ class MasterController extends Controller
             return back()->withErrors(['user' => 'Tidak dapat menghapus akun yang sedang login.']);
         }
 
+        $user->tokens()->delete();
         $user->delete();
 
         return back()->with('success', 'User berhasil dihapus.');

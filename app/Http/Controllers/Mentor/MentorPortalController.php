@@ -43,25 +43,26 @@ class MentorPortalController extends Controller
     public function dashboard(): View
     {
         $mentor = $this->resolveMentor();
-        $studentIds = Student::query()->where('mentor_id', $mentor->id)->pluck('id');
-
-        $totalStudents = $studentIds->count();
-        $approvedStudents = Student::query()
+        $mentorStudents = Student::query()
             ->where('mentor_id', $mentor->id)
-            ->where('status', 'APPROVED')
-            ->count();
+            ->get(['id', 'status']);
+        $studentIds = $mentorStudents->pluck('id');
 
-        $hadirToday = Attendance::query()
-            ->whereIn('student_id', $studentIds)
-            ->whereDate('date', today())
-            ->where('status', 'HADIR')
-            ->count();
+        $totalStudents = $mentorStudents->count();
+        $approvedStudents = $mentorStudents->where('status', 'APPROVED')->count();
 
-        $lateToday = Attendance::query()
-            ->whereIn('student_id', $studentIds)
-            ->whereDate('date', today())
-            ->where('status', 'TERLAMBAT')
-            ->count();
+        $todayCounts = $studentIds->isEmpty()
+            ? collect()
+            : Attendance::query()
+                ->whereIn('student_id', $studentIds)
+                ->whereDate('date', today())
+                ->whereIn('status', ['HADIR', 'TERLAMBAT'])
+                ->selectRaw('status, count(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status');
+
+        $hadirToday = (int) ($todayCounts['HADIR'] ?? 0);
+        $lateToday = (int) ($todayCounts['TERLAMBAT'] ?? 0);
 
         $presentToday = $hadirToday + $lateToday;
         $attendanceRate = $approvedStudents > 0 ? (int) round(($presentToday / $approvedStudents) * 100) : 0;
@@ -108,8 +109,10 @@ class MentorPortalController extends Controller
             ->where('mentor_id', $mentor->id)
             ->with(['user', 'school', 'major', 'todayAttendance'])
             ->when($search !== '', function ($q) use ($search) {
-                $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
-                    ->orWhereHas('school', fn ($s) => $s->where('name', 'like', "%{$search}%"));
+                $q->where(function ($sub) use ($search) {
+                    $sub->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhereHas('school', fn ($s) => $s->where('name', 'like', "%{$search}%"));
+                });
             })
             ->latest()
             ->paginate(15)

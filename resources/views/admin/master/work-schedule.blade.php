@@ -421,7 +421,14 @@
                             const btn = document.createElement('button');
                             btn.type = 'button';
                             btn.className = 'w-full text-left px-4 py-2.5 hover:bg-brand-50 text-xs text-ink-800 transition cursor-pointer flex items-start gap-2';
-                            btn.innerHTML = '<span class="mt-0.5 text-brand-600 font-bold">&#9679;</span><span class="line-clamp-2">' + item.label.replace(/</g, '&lt;') + '</span>';
+                            const dot = document.createElement('span');
+                            dot.className = 'mt-0.5 text-brand-600 font-bold';
+                            dot.textContent = '\u25CF';
+                            const lbl = document.createElement('span');
+                            lbl.className = 'line-clamp-2';
+                            lbl.textContent = item.label;
+                            btn.appendChild(dot);
+                            btn.appendChild(lbl);
                             btn.addEventListener('click', function () {
                                 hideResults();
                                 searchInput.value = item.label;

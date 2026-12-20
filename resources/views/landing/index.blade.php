@@ -77,8 +77,8 @@
             </a>
         </nav>
 
-        {{-- Right Auth Pill --}}
-        <div class="pointer-events-auto shrink-0">
+        {{-- Right Auth Pill + Mobile Menu Toggle --}}
+        <div class="pointer-events-auto flex items-center gap-2 shrink-0">
             @auth
                 @php
                     $landingDash = match (true) {
@@ -87,17 +87,53 @@
                         default => route('admin.dashboard'),
                     };
                 @endphp
-                <a href="{{ $landingDash }}" class="h-11 inline-flex items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/80 hover:border-brand-400 hover:text-brand-700 text-ink-950 px-5 rounded-full text-xs font-bold whitespace-nowrap transition">
+                <a href="{{ $landingDash }}" class="h-11 inline-flex items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/80 hover:border-brand-400 hover:text-brand-700 text-ink-950 px-4 sm:px-5 rounded-full text-xs font-bold whitespace-nowrap transition">
                     Dashboard
                 </a>
             @else
-                <a href="{{ route('login') }}" class="h-11 inline-flex items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/80 hover:border-brand-400 hover:text-brand-700 text-ink-950 px-5 rounded-full text-xs font-bold whitespace-nowrap transition">
+                <a href="{{ route('login') }}" class="h-11 inline-flex items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/80 hover:border-brand-400 hover:text-brand-700 text-ink-950 px-4 sm:px-5 rounded-full text-xs font-bold whitespace-nowrap transition">
                     Login
                 </a>
             @endauth
+            <button type="button" id="landingMobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false"
+                    class="lg:hidden w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-slate-200/80 text-ink-950 flex items-center justify-center cursor-pointer transition hover:border-brand-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
         </div>
     </div>
+
+    {{-- Mobile Dropdown Navigation (< lg) --}}
+    <div id="landingMobileMenu" class="hidden lg:hidden pointer-events-auto max-w-[1460px] mx-auto px-6 sm:px-10 mt-2.5">
+        <nav class="bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-3xl p-3 shadow-lg grid grid-cols-2 gap-1.5 text-xs font-bold text-ink-700">
+            <a href="#home" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Home</a>
+            <a href="#tentang" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Tentang</a>
+            <a href="#alur" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Program PKL</a>
+            <a href="#why" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Keunggulan</a>
+            <a href="#produk" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Produk</a>
+            <a href="#berita" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Berita</a>
+            <a href="#kontak" class="landing-mob-link col-span-2 px-3.5 py-2.5 rounded-2xl bg-ink-950 text-white text-center transition">Kontak &amp; Pendaftaran</a>
+        </nav>
+    </div>
 </header>
+<script>
+    (function () {
+        const btn = document.getElementById('landingMobileMenuBtn');
+        const menu = document.getElementById('landingMobileMenu');
+        if (!btn || !menu) return;
+        btn.addEventListener('click', function () {
+            const isHidden = menu.classList.toggle('hidden');
+            btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+        });
+        menu.querySelectorAll('.landing-mob-link').forEach(link => {
+            link.addEventListener('click', function () {
+                menu.classList.add('hidden');
+                btn.setAttribute('aria-expanded', 'false');
+            });
+        });
+    })();
+</script>
 
 {{-- =====================================================================
      1. HERO FRAME (1:1 AGRONE — HEADLINE, FLOATING BLUE CARD, 2 BOTTOM CARDS)

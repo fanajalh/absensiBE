@@ -8,8 +8,10 @@ use App\Models\ContactMessage;
 use App\Models\Gallery;
 use App\Models\Product;
 use App\Models\Testimonial;
+use App\Support\SecurityHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -29,7 +31,7 @@ class CmsController extends Controller
             'category' => ['required', 'string', 'max:50'],
             'excerpt' => ['nullable', 'string', 'max:500'],
             'content' => ['nullable', 'string'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
 
         $imagePath = $request->hasFile('image')
@@ -47,12 +49,19 @@ class CmsController extends Controller
             'published_at' => now(),
         ]);
 
+        SecurityHelper::forgetLandingHome();
+
         return back()->with('success', 'Berita berhasil dipublikasikan.');
     }
 
     public function destroyArticle(Article $article): RedirectResponse
     {
+        if ($article->image) {
+            Storage::disk('public')->delete($article->image);
+        }
         $article->delete();
+
+        SecurityHelper::forgetLandingHome();
 
         return back()->with('success', 'Berita berhasil dihapus.');
     }
@@ -71,7 +80,7 @@ class CmsController extends Controller
             'category' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:500'],
             'price' => ['nullable', 'integer', 'min:0'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
 
         $imagePath = $request->hasFile('image')
@@ -87,12 +96,19 @@ class CmsController extends Controller
             'is_active' => true,
         ]);
 
+        SecurityHelper::forgetLandingHome();
+
         return back()->with('success', 'Produk berhasil ditambahkan.');
     }
 
     public function destroyProduct(Product $product): RedirectResponse
     {
+        if ($product->image) {
+            Storage::disk('public')->delete($product->image);
+        }
         $product->delete();
+
+        SecurityHelper::forgetLandingHome();
 
         return back()->with('success', 'Produk berhasil dihapus.');
     }
@@ -131,7 +147,7 @@ class CmsController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:500'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
 
         $imagePath = $request->hasFile('image')
@@ -150,6 +166,9 @@ class CmsController extends Controller
 
     public function destroyGallery(Gallery $gallery): RedirectResponse
     {
+        if ($gallery->image) {
+            Storage::disk('public')->delete($gallery->image);
+        }
         $gallery->delete();
 
         return back()->with('success', 'Item galeri berhasil dihapus.');
@@ -170,7 +189,7 @@ class CmsController extends Controller
             'major' => ['nullable', 'string', 'max:120'],
             'quote' => ['required', 'string', 'max:800'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
-            'photo' => ['nullable', 'image', 'max:5120'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $photoPath = $request->hasFile('photo')
@@ -187,15 +206,19 @@ class CmsController extends Controller
             'is_featured' => true,
         ]);
 
+        SecurityHelper::forgetLandingHome();
+
         return back()->with('success', 'Testimoni berhasil ditambahkan.');
     }
 
     public function destroyTestimonial(Testimonial $testimonial): RedirectResponse
     {
         if ($testimonial->photo) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($testimonial->photo);
+            Storage::disk('public')->delete($testimonial->photo);
         }
         $testimonial->delete();
+
+        SecurityHelper::forgetLandingHome();
 
         return back()->with('success', 'Testimoni berhasil dihapus.');
     }

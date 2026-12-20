@@ -14,16 +14,49 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
-        $totalApproved = Student::query()->where('status', 'APPROVED')->count();
-        $hadirToday = Attendance::query()->whereDate('date', today())->where('status', 'HADIR')->count();
-        $lateToday = Attendance::query()->whereDate('date', today())->where('status', 'TERLAMBAT')->count();
+        $studentCounts = Student::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $totalStudents = (int) $studentCounts->sum();
+        $totalApproved = (int) ($studentCounts['APPROVED'] ?? 0);
+        $pendingApproval = (int) ($studentCounts['PENDING'] ?? 0);
+
+        $sevenDayStart = today()->subDays(6)->toDateString();
+        $todayStr = today()->toDateString();
+
+        $weeklyRows = Attendance::query()
+            ->whereBetween('date', [$sevenDayStart, $todayStr])
+            ->whereIn('status', ['HADIR', 'TERLAMBAT'])
+            ->selectRaw('date, status, count(*) as total')
+            ->groupBy('date', 'status')
+            ->get();
+
+        $countsByDate = [];
+        $hadirToday = 0;
+        $lateToday = 0;
+        foreach ($weeklyRows as $row) {
+            $dateKey = $row->date instanceof \DateTimeInterface
+                ? $row->date->format('Y-m-d')
+                : substr((string) $row->date, 0, 10);
+            $cnt = (int) $row->total;
+            $countsByDate[$dateKey] = ($countsByDate[$dateKey] ?? 0) + $cnt;
+            if ($dateKey === $todayStr) {
+                if ($row->status === 'HADIR') {
+                    $hadirToday += $cnt;
+                } elseif ($row->status === 'TERLAMBAT') {
+                    $lateToday += $cnt;
+                }
+            }
+        }
         $presentToday = $hadirToday + $lateToday;
 
         $stats = [
-            'total_students' => Student::query()->count(),
+            'total_students' => $totalStudents,
             'approved_students' => $totalApproved,
             'total_mentors' => Mentor::query()->where('is_active', true)->count(),
-            'pending_approval' => Student::query()->where('status', 'PENDING')->count(),
+            'pending_approval' => $pendingApproval,
             'total_schools' => School::query()->count(),
             'present_today' => $presentToday,
             'hadir_today' => $hadirToday,
@@ -31,15 +64,12 @@ class DashboardController extends Controller
             'attendance_rate' => $totalApproved > 0 ? (int) round(($presentToday / $totalApproved) * 100) : 0,
         ];
 
-        // 7-day attendance analytics (Mon..Sun or last 7 days)
+        // 7-day attendance analytics from single grouped query
         $dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
         $weeklyBars = [];
         for ($i = 6; $i >= 0; $i--) {
             $day = today()->subDays($i);
-            $count = Attendance::query()
-                ->whereDate('date', $day)
-                ->whereIn('status', ['HADIR', 'TERLAMBAT'])
-                ->count();
+            $count = $countsByDate[$day->toDateString()] ?? 0;
 
             $pct = $totalApproved > 0 ? min(100, (int) round(($count / $totalApproved) * 100)) : 0;
             $weeklyBars[] = [

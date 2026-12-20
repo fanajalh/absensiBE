@@ -8,9 +8,11 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use App\Models\WorkSchedule;
+use App\Support\SecurityHelper;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -18,10 +20,12 @@ class AuthController extends Controller
 {
     public function registerOptions(): JsonResponse
     {
-        return response()->json([
+        $payload = Cache::remember(SecurityHelper::REGISTER_OPTIONS_CACHE, now()->addMinutes(10), fn () => [
             'schools' => School::query()->orderBy('name')->get(['id', 'name']),
             'majors' => Major::query()->orderBy('name')->get(['id', 'name', 'code']),
         ]);
+
+        return response()->json($payload);
     }
 
     public function register(Request $request): JsonResponse
@@ -56,11 +60,13 @@ class AuthController extends Controller
             $schoolId = $validated['school_id'] ?? null;
             if (! $schoolId && ! empty($validated['school_name'])) {
                 $schoolId = School::query()->firstOrCreate(['name' => trim($validated['school_name'])])->id;
+                SecurityHelper::forgetRegisterOptions();
             }
 
             $majorId = $validated['major_id'] ?? null;
             if (! $majorId && ! empty($validated['major_name'])) {
                 $majorId = Major::query()->firstOrCreate(['name' => trim($validated['major_name'])])->id;
+                SecurityHelper::forgetRegisterOptions();
             }
 
             $startDate = Carbon::parse($validated['start_date']);
@@ -68,7 +74,7 @@ class AuthController extends Controller
 
             $user = User::query()->create([
                 'name' => trim($validated['name']),
-                'email' => trim($validated['email']),
+                'email' => strtolower(trim($validated['email'])),
                 'password' => Hash::make($validated['password']),
                 'role' => 'siswa',
                 'phone' => trim($validated['phone']),
@@ -88,6 +94,8 @@ class AuthController extends Controller
                 'end_date' => $endDate->toDateString(),
                 'status' => 'PENDING',
             ]);
+
+            SecurityHelper::forgetAdminCounts();
 
             return $student->load(['user', 'school', 'major']);
         });
@@ -117,9 +125,11 @@ class AuthController extends Controller
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
 
+        $email = strtolower(trim($credentials['email']));
+
         $user = User::query()
-            ->with(['student.school', 'student.major', 'student.mentor'])
-            ->where('email', $credentials['email'])
+            ->with(['mentor', 'student.school', 'student.major', 'student.mentor'])
+            ->where('email', $email)
             ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
@@ -128,11 +138,19 @@ class AuthController extends Controller
             ], 401);
         }
 
-        if ($user->role === 'siswa' && $user->student && $user->student->status !== 'APPROVED') {
-            return response()->json([
-                'message' => 'Akun PKL Anda masih menunggu persetujuan Admin (status: '.$user->student->status.').',
-                'status' => $user->student->status,
-            ], 403);
+        if ($user->role === 'siswa') {
+            if (! $user->student) {
+                return response()->json([
+                    'message' => 'Profil siswa PKL tidak ditemukan untuk akun ini.',
+                ], 403);
+            }
+
+            if ($user->student->status !== 'APPROVED') {
+                return response()->json([
+                    'message' => 'Akun PKL Anda belum aktif (status: '.$user->student->status.').',
+                    'status' => $user->student->status,
+                ], 403);
+            }
         }
 
         $tokenName = $credentials['device_name'] ?? 'flutter-app';

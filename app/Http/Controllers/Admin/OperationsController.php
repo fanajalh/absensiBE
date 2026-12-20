@@ -8,8 +8,10 @@ use App\Models\Project;
 use App\Models\Student;
 use App\Models\StudentPayment;
 use App\Models\UserNotification;
+use App\Support\SecurityHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class OperationsController extends Controller
@@ -51,6 +53,9 @@ class OperationsController extends Controller
 
     public function destroyProject(Project $project): RedirectResponse
     {
+        if ($project->file_path) {
+            Storage::disk('public')->delete($project->file_path);
+        }
         $project->delete();
 
         return back()->with('success', 'Data proyek berhasil dihapus.');
@@ -59,9 +64,19 @@ class OperationsController extends Controller
     public function payments(): View
     {
         $payments = StudentPayment::query()->with(['student.user', 'student.school'])->latest()->paginate(15);
-        $students = Student::query()->with('user')->get()->sortBy(fn ($s) => $s->user?->name);
-        $totalLunas = StudentPayment::query()->where('status', 'LUNAS')->sum('amount');
-        $totalBelum = StudentPayment::query()->whereIn('status', ['BELUM', 'PENDING', 'WAITING'])->sum('amount');
+        $students = Student::query()
+            ->select(['id', 'user_id'])
+            ->with('user:id,name')
+            ->get()
+            ->sortBy(fn ($s) => $s->user?->name);
+
+        $sums = StudentPayment::query()
+            ->selectRaw('status, sum(amount) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $totalLunas = (int) ($sums['LUNAS'] ?? 0);
+        $totalBelum = (int) (($sums['BELUM'] ?? 0) + ($sums['PENDING'] ?? 0) + ($sums['WAITING'] ?? 0));
 
         return view('admin.ops.payments', compact('payments', 'students', 'totalLunas', 'totalBelum'));
     }
@@ -133,6 +148,9 @@ class OperationsController extends Controller
 
     public function destroyPayment(StudentPayment $payment): RedirectResponse
     {
+        if ($payment->proof_photo) {
+            Storage::disk('public')->delete($payment->proof_photo);
+        }
         $payment->delete();
 
         return back()->with('success', 'Data pembayaran berhasil dihapus.');
@@ -141,8 +159,13 @@ class OperationsController extends Controller
     public function cashbooks(): View
     {
         $entries = Cashbook::query()->orderByDesc('date')->orderByDesc('id')->paginate(20);
-        $totalMasuk = Cashbook::query()->where('type', 'MASUK')->sum('amount');
-        $totalKeluar = Cashbook::query()->where('type', 'KELUAR')->sum('amount');
+        $sums = Cashbook::query()
+            ->selectRaw('type, sum(amount) as total')
+            ->groupBy('type')
+            ->pluck('total', 'type');
+
+        $totalMasuk = (int) ($sums['MASUK'] ?? 0);
+        $totalKeluar = (int) ($sums['KELUAR'] ?? 0);
         $saldo = $totalMasuk - $totalKeluar;
 
         return view('admin.ops.cashbooks', compact('entries', 'totalMasuk', 'totalKeluar', 'saldo'));
@@ -193,6 +216,7 @@ class OperationsController extends Controller
         ]);
 
         Student::query()->whereKey($validated['student_id'])->update(['status' => 'COMPLETED']);
+        SecurityHelper::forgetAdminCounts();
 
         return back()->with('success', 'Siswa berhasil diluluskan ke Data Alumni.');
     }

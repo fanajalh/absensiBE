@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\Testimonial;
+use App\Support\SecurityHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -42,25 +43,40 @@ class LandingController extends Controller
 
     public function index(): View
     {
-        $stats = [
-            'students' => Student::query()->count(),
-            'alumni' => Student::query()->where('status', 'COMPLETED')->count(),
-            'mentors' => Mentor::query()->where('is_active', true)->count(),
-            'schools' => School::query()->count(),
-            'present_today' => Attendance::query()
-                ->whereDate('date', today())
-                ->whereIn('status', ['HADIR', 'TERLAMBAT'])
-                ->count(),
-            'projects' => 12,
-        ];
+        $cached = Cache::remember(SecurityHelper::LANDING_HOME_CACHE, now()->addMinutes(2), function () {
+            $studentCounts = Student::query()
+                ->selectRaw('status, count(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status');
+
+            return [
+                'stats' => [
+                    'students' => (int) $studentCounts->sum(),
+                    'alumni' => (int) ($studentCounts['COMPLETED'] ?? 0),
+                    'mentors' => Mentor::query()->where('is_active', true)->count(),
+                    'schools' => School::query()->count(),
+                    'present_today' => Attendance::query()
+                        ->whereDate('date', today())
+                        ->whereIn('status', ['HADIR', 'TERLAMBAT'])
+                        ->count(),
+                    'projects' => 12,
+                ],
+                'dbProducts' => Product::query()->where('is_active', true)->latest()->take(4)->get(),
+                'dbArticles' => Article::query()->where('is_published', true)->latest('published_at')->latest()->take(3)->get(),
+                'dbTestimonials' => Testimonial::query()->where('is_featured', true)->latest()->take(6)->get(),
+            ];
+        });
 
         [$apkUrl, $apkMeta] = $this->getApkData();
 
-        $dbProducts = Product::query()->where('is_active', true)->latest()->take(4)->get();
-        $dbArticles = Article::query()->where('is_published', true)->latest('published_at')->latest()->take(3)->get();
-        $dbTestimonials = Testimonial::query()->where('is_featured', true)->latest()->take(6)->get();
-
-        return view('landing.index', compact('stats', 'apkUrl', 'apkMeta', 'dbProducts', 'dbArticles', 'dbTestimonials'));
+        return view('landing.index', [
+            'stats' => $cached['stats'],
+            'apkUrl' => $apkUrl,
+            'apkMeta' => $apkMeta,
+            'dbProducts' => $cached['dbProducts'],
+            'dbArticles' => $cached['dbArticles'],
+            'dbTestimonials' => $cached['dbTestimonials'],
+        ]);
     }
 
     public function products(Request $request): View
@@ -78,7 +94,7 @@ class LandingController extends Controller
         $products = Product::query()
             ->where('is_active', true)
             ->when($category !== '', fn ($q) => $q->where('category', $category))
-            ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('description', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'like', "%{$search}%")->orWhere('description', 'like', "%{$search}%")))
             ->latest()
             ->paginate(12)
             ->withQueryString();
@@ -115,7 +131,7 @@ class LandingController extends Controller
         $articles = Article::query()
             ->where('is_published', true)
             ->when($category !== '', fn ($q) => $q->where('category', $category))
-            ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%")->orWhere('excerpt', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('title', 'like', "%{$search}%")->orWhere('excerpt', 'like', "%{$search}%")))
             ->latest('published_at')
             ->latest()
             ->paginate(9)

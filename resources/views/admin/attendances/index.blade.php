@@ -90,7 +90,10 @@
                                 <div class="flex items-center gap-3">
                                     @if ($row->check_in_photo_url)
                                         <button type="button"
-                                                onclick="openPhotoModal('{{ e($row->check_in_photo_url) }}', 'Foto Absen Masuk — {{ e($row->student?->user?->name ?? 'Siswa') }}', '{{ $row->check_in_at->format('H:i') }} WIB · {{ $row->check_in_distance ?? 0 }}m dari kantor')"
+                                                data-photo-trigger="1"
+                                                data-photo-url="{{ $row->check_in_photo_url }}"
+                                                data-photo-title="Foto Absen Masuk — {{ $row->student?->user?->name ?? 'Siswa' }}"
+                                                data-photo-meta="{{ $row->check_in_at->format('H:i') }} WIB · {{ $row->check_in_distance ?? 0 }}m dari kantor"
                                                 class="group relative w-11 h-11 rounded-xl overflow-hidden border border-blue-200 bg-slate-100 shrink-0 cursor-pointer"
                                                 title="Klik untuk perbesar foto masuk">
                                             <img src="{{ $row->check_in_photo_url }}" class="w-full h-full object-cover group-hover:scale-110 transition" alt="Foto Masuk">
@@ -105,7 +108,10 @@
                                         <div class="text-[11px] text-slate-400">{{ $row->check_in_distance ?? 0 }}m dari kantor</div>
                                         @if ($row->check_in_photo_url)
                                             <button type="button"
-                                                    onclick="openPhotoModal('{{ e($row->check_in_photo_url) }}', 'Foto Absen Masuk — {{ e($row->student?->user?->name ?? 'Siswa') }}', '{{ $row->check_in_at->format('H:i') }} WIB · {{ $row->check_in_distance ?? 0 }}m dari kantor')"
+                                                    data-photo-trigger="1"
+                                                    data-photo-url="{{ $row->check_in_photo_url }}"
+                                                    data-photo-title="Foto Absen Masuk — {{ $row->student?->user?->name ?? 'Siswa' }}"
+                                                    data-photo-meta="{{ $row->check_in_at->format('H:i') }} WIB · {{ $row->check_in_distance ?? 0 }}m dari kantor"
                                                     class="text-[11px] font-bold text-brand-600 hover:underline cursor-pointer">
                                                 Lihat Foto Masuk
                                             </button>
@@ -123,7 +129,10 @@
                                 <div class="flex items-center gap-3">
                                     @if ($row->check_out_photo_url)
                                         <button type="button"
-                                                onclick="openPhotoModal('{{ e($row->check_out_photo_url) }}', 'Foto Absen Pulang — {{ e($row->student?->user?->name ?? 'Siswa') }}', '{{ $row->check_out_at->format('H:i') }} WIB · {{ $row->check_out_distance ?? 0 }}m dari kantor')"
+                                                data-photo-trigger="1"
+                                                data-photo-url="{{ $row->check_out_photo_url }}"
+                                                data-photo-title="Foto Absen Pulang — {{ $row->student?->user?->name ?? 'Siswa' }}"
+                                                data-photo-meta="{{ $row->check_out_at->format('H:i') }} WIB · {{ $row->check_out_distance ?? 0 }}m dari kantor"
                                                 class="group relative w-11 h-11 rounded-xl overflow-hidden border border-emerald-200 bg-slate-100 shrink-0 cursor-pointer"
                                                 title="Klik untuk perbesar foto pulang">
                                             <img src="{{ $row->check_out_photo_url }}" class="w-full h-full object-cover group-hover:scale-110 transition" alt="Foto Pulang">
@@ -138,7 +147,10 @@
                                         <div class="text-[11px] text-slate-400">{{ $row->check_out_distance ?? 0 }}m dari kantor</div>
                                         @if ($row->check_out_photo_url)
                                             <button type="button"
-                                                    onclick="openPhotoModal('{{ e($row->check_out_photo_url) }}', 'Foto Absen Pulang — {{ e($row->student?->user?->name ?? 'Siswa') }}', '{{ $row->check_out_at->format('H:i') }} WIB · {{ $row->check_out_distance ?? 0 }}m dari kantor')"
+                                                    data-photo-trigger="1"
+                                                    data-photo-url="{{ $row->check_out_photo_url }}"
+                                                    data-photo-title="Foto Absen Pulang — {{ $row->student?->user?->name ?? 'Siswa' }}"
+                                                    data-photo-meta="{{ $row->check_out_at->format('H:i') }} WIB · {{ $row->check_out_distance ?? 0 }}m dari kantor"
                                                     class="text-[11px] font-bold text-emerald-600 hover:underline cursor-pointer">
                                                 Lihat Foto Pulang
                                             </button>
@@ -191,7 +203,7 @@
                 <img id="photoModalImg" src="" alt="Foto Presensi" class="w-full max-h-[65vh] object-contain mx-auto">
             </div>
             <div class="flex items-center justify-end gap-2">
-                <a id="photoModalLink" href="#" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition">
+                <a id="photoModalLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition">
                     <span>Buka Tab Baru</span>
                     <x-ui.icon name="arrow-up-right" class="w-3.5 h-3.5" />
                 </a>
@@ -212,5 +224,14 @@
             document.getElementById('photoPreviewModal').classList.add('hidden');
             document.getElementById('photoModalImg').src = '';
         }
+        document.addEventListener('click', function (e) {
+            const trigger = e.target.closest('[data-photo-trigger="1"]');
+            if (!trigger) return;
+            openPhotoModal(
+                trigger.dataset.photoUrl || '',
+                trigger.dataset.photoTitle || 'Foto Presensi',
+                trigger.dataset.photoMeta || ''
+            );
+        });
     </script>
 @endsection

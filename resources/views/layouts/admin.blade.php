@@ -16,28 +16,6 @@
                 transparent 8px
             );
         }
-        /* Custom SVG chevron icon & styled <option> fallback for native <select> */
-        select {
-            -webkit-appearance: none;
-            -moz-appearance: none;
-            appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 0.65rem center;
-            background-size: 0.95rem 0.95rem;
-            padding-right: 2.1rem !important;
-        }
-        select option {
-            background-color: #FFFFFF;
-            color: #0F172A;
-            font-weight: 500;
-            padding: 8px 12px;
-        }
-        select option:checked {
-            background-color: #EFF6FF;
-            color: #1D5EFF;
-            font-weight: 700;
-        }
         .gs-select-menu {
             position: fixed;
             z-index: 9999;
@@ -98,20 +76,22 @@
         input[type="file"]::file-selector-button:hover {
             background-color: #DBEAFE;
         }
-        /* Minimizable Floating Sidebar */
-        .gs-sidebar { transition: width 0.2s cubic-bezier(.4,0,.2,1); }
+        /* Minimizable Floating Sidebar on Desktop (>= lg) + Slide-Over Drawer on Mobile */
+        .gs-sidebar { transition: width 0.2s cubic-bezier(.4,0,.2,1), transform 0.22s cubic-bezier(.4,0,.2,1); }
         .gs-main { transition: margin-left 0.2s cubic-bezier(.4,0,.2,1); }
         .gs-sb-toggle svg { transition: transform 0.2s ease; }
-        body.gs-sb-collapsed .gs-sidebar { width: 76px; }
-        body.gs-sb-collapsed .gs-main { margin-left: 108px; }
-        body.gs-sb-collapsed .gs-sb-toggle svg { transform: rotate(180deg); }
-        body.gs-sb-collapsed .gs-sb-hide { display: none !important; }
-        body.gs-sb-collapsed .gs-sb-header { justify-content: center; padding-left: 0; padding-right: 0; }
-        body.gs-sb-collapsed .gs-sb-item { justify-content: center; padding-left: 0; padding-right: 0; }
-        body.gs-sb-collapsed .gs-sb-item > span { gap: 0; }
-        body.gs-sb-collapsed .gs-sb-details > summary { justify-content: center; padding-left: 0; padding-right: 0; }
-        body.gs-sb-collapsed .gs-sb-details > summary > span { gap: 0; }
-        body.gs-sb-collapsed .gs-sb-details > div { display: none !important; }
+        @media (min-width: 1024px) {
+            body.gs-sb-collapsed .gs-sidebar { width: 76px; }
+            body.gs-sb-collapsed .gs-main { margin-left: 108px; }
+            body.gs-sb-collapsed .gs-sb-toggle svg { transform: rotate(180deg); }
+            body.gs-sb-collapsed .gs-sb-hide { display: none !important; }
+            body.gs-sb-collapsed .gs-sb-header { justify-content: center; padding-left: 0; padding-right: 0; }
+            body.gs-sb-collapsed .gs-sb-item { justify-content: center; padding-left: 0; padding-right: 0; }
+            body.gs-sb-collapsed .gs-sb-item > span { gap: 0; }
+            body.gs-sb-collapsed .gs-sb-details > summary { justify-content: center; padding-left: 0; padding-right: 0; }
+            body.gs-sb-collapsed .gs-sb-details > summary > span { gap: 0; }
+            body.gs-sb-collapsed .gs-sb-details > div { display: none !important; }
+        }
     </style>
 </head>
 <body class="text-ink-950 antialiased">
@@ -120,8 +100,8 @@
     $isMentor = $user?->isMentor() ?? false;
     $initial = strtoupper(substr($user?->name ?? 'A', 0, 1));
     $studentCount = $isMentor
-        ? \App\Models\Student::query()->whereHas('mentor', fn ($q) => $q->where('user_id', $user->id)->orWhere('email', $user->email))->count()
-        : \App\Models\Student::query()->count();
+        ? \Illuminate\Support\Facades\Cache::remember('mentor:student_count:'.$user->id, 60, fn () => \App\Models\Student::query()->whereHas('mentor', fn ($q) => $q->where('user_id', $user->id)->orWhere('email', $user->email))->count())
+        : \Illuminate\Support\Facades\Cache::remember(\App\Support\SecurityHelper::ADMIN_STUDENT_COUNT_CACHE, 60, fn () => \App\Models\Student::query()->count());
 
     $mentorMenuItems = [
         ['route' => 'mentor.dashboard', 'label' => 'Dashboard Mentor', 'icon' => 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
@@ -182,19 +162,33 @@
 
 <div class="min-h-screen flex bg-[#F3F6FB]">
     <script>
-        if (localStorage.getItem('gs_sidebar_collapsed') === '1') {
+        if (window.innerWidth >= 1024 && localStorage.getItem('gs_sidebar_collapsed') === '1') {
             document.body.classList.add('gs-sb-collapsed');
         }
         function toggleGsSidebar() {
             const collapsed = document.body.classList.toggle('gs-sb-collapsed');
             localStorage.setItem('gs_sidebar_collapsed', collapsed ? '1' : '0');
         }
+        function openMobileDrawer() {
+            document.getElementById('gsSidebar')?.classList.remove('-translate-x-[120%]');
+            document.getElementById('gsMobileBackdrop')?.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+        }
+        function closeMobileDrawer() {
+            document.getElementById('gsSidebar')?.classList.add('-translate-x-[120%]');
+            document.getElementById('gsMobileBackdrop')?.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+        }
     </script>
-    {{-- Floating Jet-Black Pill-Dock Sidebar (Minimizable) --}}
-    <aside class="gs-sidebar no-print fixed top-4 bottom-4 left-4 z-30 w-[248px] bg-[#121316] rounded-[30px] flex flex-col text-white">
-        {{-- Minimize / Expand Edge Toggle Button --}}
+
+    {{-- Mobile Drawer Backdrop (< lg) --}}
+    <div id="gsMobileBackdrop" onclick="closeMobileDrawer()" class="no-print hidden lg:hidden fixed inset-0 z-30 bg-[#091A32]/60 backdrop-blur-xs"></div>
+
+    {{-- Floating Jet-Black Pill-Dock Sidebar (Slide-over Drawer on Mobile, Minimizable on Desktop) --}}
+    <aside id="gsSidebar" class="gs-sidebar no-print fixed top-3 bottom-3 left-3 lg:top-4 lg:bottom-4 lg:left-4 z-40 w-[256px] lg:w-[248px] bg-[#121316] rounded-[30px] flex flex-col text-white -translate-x-[120%] lg:translate-x-0">
+        {{-- Minimize / Expand Edge Toggle Button (Desktop >= lg) --}}
         <button type="button" onclick="toggleGsSidebar()" title="Minimize / Expand Sidebar"
-                class="gs-sb-toggle absolute -right-3 top-7 z-40 w-7 h-7 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] border-2 border-[#121316] flex items-center justify-center cursor-pointer transition active:scale-90">
+                class="gs-sb-toggle hidden lg:flex absolute -right-3 top-7 z-40 w-7 h-7 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] border-2 border-[#121316] items-center justify-center cursor-pointer transition active:scale-90">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
             </svg>
@@ -207,9 +201,15 @@
                 </div>
                 <span class="gs-sb-hide font-black text-[17px] text-white tracking-tight">Griyasoft</span>
             </a>
-            <span class="gs-sb-hide px-2.5 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase {{ $isMentor ? 'bg-[#0A74FF] text-white' : 'bg-[#C8FF3E] text-[#121316]' }}">
-                {{ $isMentor ? 'Mentor' : 'Admin' }}
-            </span>
+            <div class="flex items-center gap-1.5">
+                <span class="gs-sb-hide px-2.5 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase {{ $isMentor ? 'bg-[#0A74FF] text-white' : 'bg-[#C8FF3E] text-[#121316]' }}">
+                    {{ $isMentor ? 'Mentor' : 'Admin' }}
+                </span>
+                <button type="button" onclick="closeMobileDrawer()" aria-label="Tutup menu"
+                        class="lg:hidden w-7 h-7 rounded-full bg-[#23262E] hover:bg-[#2F333D] text-white flex items-center justify-center cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
         </div>
 
         <div class="flex-1 min-h-0 overflow-y-auto px-3 pb-3">
@@ -325,31 +325,39 @@
     </aside>
 
     {{-- Main Workspace --}}
-    <div class="gs-main print-full flex-1 ml-[280px] flex flex-col min-w-0">
+    <div class="gs-main print-full flex-1 ml-0 lg:ml-[280px] flex flex-col min-w-0">
         {{-- Top Search & User Bar --}}
-        <header class="no-print sticky top-0 z-20 bg-[#F3F6FB]/90 backdrop-blur px-6 sm:px-8 py-4 flex items-center justify-between gap-4">
-            <form method="GET" action="{{ $isMentor ? route('mentor.students.index') : route('admin.students.index') }}" class="relative w-full max-w-sm">
-                <svg class="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa PKL atau sekolah..."
-                       class="w-full pl-10 pr-14 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-medium text-ink-950 placeholder:text-slate-400 focus:border-brand-500 outline-none">
-                <span class="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500">
-                    <x-ui.icon name="command" class="w-2.5 h-2.5" />
-                    <span>F</span>
-                </span>
-            </form>
+        <header class="no-print sticky top-0 z-20 bg-[#F3F6FB]/95 backdrop-blur px-4 sm:px-6 lg:px-8 py-3.5 lg:py-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 flex-1 min-w-0 max-w-md">
+                <button type="button" onclick="openMobileDrawer()" aria-label="Buka menu navigasi"
+                        class="lg:hidden w-10 h-10 rounded-full bg-[#121316] text-[#C8FF3E] flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+                <form method="GET" action="{{ $isMentor ? route('mentor.students.index') : route('admin.students.index') }}" class="relative flex-1 min-w-0">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa PKL atau sekolah..."
+                           class="w-full pl-10 pr-4 sm:pr-14 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-medium text-ink-950 placeholder:text-slate-400 focus:border-brand-500 outline-none">
+                    <span class="hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500">
+                        <x-ui.icon name="command" class="w-2.5 h-2.5" />
+                        <span>F</span>
+                    </span>
+                </form>
+            </div>
 
-            <div class="flex items-center gap-3">
-                <a href="{{ $isMentor ? route('mentor.journals.index') : route('admin.analytics') }}" title="{{ $isMentor ? 'Jurnal Harian' : 'Analitik Lengkap' }}" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 hover:border-brand-300 flex items-center justify-center text-ink-700 transition">
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <a href="{{ $isMentor ? route('mentor.journals.index') : route('admin.analytics') }}" title="{{ $isMentor ? 'Jurnal Harian' : 'Analitik Lengkap' }}" class="hidden sm:flex w-10 h-10 rounded-full bg-white border border-slate-200/80 hover:border-brand-300 items-center justify-center text-ink-700 transition">
                     <x-ui.icon name="mail" class="w-4 h-4" />
                 </a>
                 <a href="{{ $isMentor ? route('mentor.attendances.index') : route('admin.attendances.index') }}" title="Absensi Hari Ini" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 hover:border-brand-300 flex items-center justify-center text-ink-700 transition">
                     <x-ui.icon name="bell" class="w-4 h-4" />
                 </a>
-                <div class="flex items-center gap-2.5 pl-2">
-                    <div class="w-10 h-10 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center text-sm">
+                <div class="flex items-center gap-2.5 pl-1 sm:pl-2">
+                    <div class="w-10 h-10 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center text-sm shrink-0">
                         {{ $initial }}
                     </div>
-                    <div class="hidden sm:block leading-tight">
+                    <div class="hidden md:block leading-tight">
                         <div class="text-xs font-bold text-ink-950">{{ $user?->name ?? 'Admin Griyasoft' }}</div>
                         <div class="text-[11px] text-ink-500">{{ $user?->email ?? 'admin@griyasoft.id' }}</div>
                     </div>
@@ -358,7 +366,7 @@
         </header>
 
         {{-- Alerts & Content --}}
-        <main class="px-6 sm:px-8 pb-8 space-y-5">
+        <main class="px-4 sm:px-6 lg:px-8 pb-8 space-y-5">
             @if (session('success'))
                 <div class="no-print px-5 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
                     {{ session('success') }}

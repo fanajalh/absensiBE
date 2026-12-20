@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Student;
+use App\Support\SecurityHelper;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -20,12 +21,22 @@ class AttendanceController extends Controller
 
         $query = $this->filteredQuery($date, $month, $status, $studentId);
         $attendances = $query->paginate(20)->withQueryString();
-        $students = Student::query()->with('user')->get()->sortBy(fn ($s) => $s->user?->name);
+        $students = Student::query()
+            ->select(['id', 'user_id'])
+            ->with('user:id,name')
+            ->get()
+            ->sortBy(fn ($s) => $s->user?->name);
+
+        $statusCounts = (clone $query)
+            ->reorder()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
         $summary = [
-            'hadir' => (clone $query)->where('status', 'HADIR')->count(),
-            'terlambat' => (clone $query)->where('status', 'TERLAMBAT')->count(),
-            'izin_sakit' => (clone $query)->whereIn('status', ['IZIN', 'SAKIT'])->count(),
+            'hadir' => (int) ($statusCounts['HADIR'] ?? 0),
+            'terlambat' => (int) ($statusCounts['TERLAMBAT'] ?? 0),
+            'izin_sakit' => (int) (($statusCounts['IZIN'] ?? 0) + ($statusCounts['SAKIT'] ?? 0)),
         ];
 
         return view('admin.attendances.index', compact('attendances', 'students', 'date', 'month', 'status', 'studentId', 'summary'));
@@ -47,7 +58,7 @@ class AttendanceController extends Controller
             fputcsv($out, ['Tanggal', 'Nama Siswa', 'Sekolah', 'Jam Masuk', 'Jarak Masuk (m)', 'Jam Pulang', 'Jarak Pulang (m)', 'Status', 'Catatan']);
 
             foreach ($rows as $row) {
-                fputcsv($out, [
+                fputcsv($out, SecurityHelper::sanitizeCsvRow([
                     $row->date?->format('Y-m-d'),
                     $row->student?->user?->name ?? '-',
                     $row->student?->school?->name ?? '-',
@@ -57,7 +68,7 @@ class AttendanceController extends Controller
                     $row->check_out_distance ?? '-',
                     $row->status,
                     $row->notes ?? '-',
-                ]);
+                ]));
             }
 
             fclose($out);
@@ -74,7 +85,10 @@ class AttendanceController extends Controller
         if ($date !== '') {
             $query->whereDate('date', $date);
         } elseif ($month !== '') {
-            $query->where('date', 'like', $month.'%');
+            $range = SecurityHelper::parseMonthRange($month);
+            if ($range !== null) {
+                $query->whereBetween('date', $range);
+            }
         }
 
         if ($status !== '') {

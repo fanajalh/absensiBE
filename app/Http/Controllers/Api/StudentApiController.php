@@ -5,21 +5,43 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Journal;
 use App\Models\Project;
+use App\Models\Student;
 use App\Models\StudentPayment;
 use App\Models\Testimonial;
 use App\Models\UserNotification;
+use App\Support\SecurityHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class StudentApiController extends Controller
 {
-    public function journals(Request $request): JsonResponse
+    private const PROJECT_FILE_MIMES = 'pdf,zip,rar,png,jpg,jpeg,webp,doc,docx,ppt,pptx';
+
+    private function resolveStudent(Request $request, bool $allowCompleted = false): Student|JsonResponse
     {
-        $student = $request->user()->student;
+        $student = $request->user()?->student;
         if (! $student) {
             return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
+        }
+
+        $allowed = $allowCompleted ? ['APPROVED', 'COMPLETED'] : ['APPROVED'];
+        if (! in_array($student->status, $allowed, true)) {
+            return response()->json([
+                'message' => 'Akses ditolak. Status akun PKL Anda: '.$student->status.'.',
+            ], 403);
+        }
+
+        return $student;
+    }
+
+    public function journals(Request $request): JsonResponse
+    {
+        $student = $this->resolveStudent($request, allowCompleted: true);
+        if ($student instanceof JsonResponse) {
+            return $student;
         }
 
         $items = Journal::query()
@@ -27,7 +49,7 @@ class StudentApiController extends Controller
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->limit(50)
-            ->get()
+            ->get(['id', 'date', 'title', 'activity', 'obstacles', 'progress', 'photo', 'status', 'mentor_note'])
             ->map(fn (Journal $j) => [
                 'id' => $j->id,
                 'date' => $j->date?->toDateString(),
@@ -45,9 +67,9 @@ class StudentApiController extends Controller
 
     public function storeJournal(Request $request): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student) {
-            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
+        $student = $this->resolveStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
         }
 
         $validated = $request->validate([
@@ -56,7 +78,7 @@ class StudentApiController extends Controller
             'activity' => ['required', 'string', 'max:2000'],
             'obstacles' => ['nullable', 'string', 'max:1000'],
             'progress' => ['nullable', 'string', 'max:1000'],
-            'photo' => ['nullable', 'image', 'max:5120'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $photoPath = $request->hasFile('photo')
@@ -96,8 +118,11 @@ class StudentApiController extends Controller
 
     public function updateJournal(Request $request, Journal $journal): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student || $journal->student_id !== $student->id) {
+        $student = $this->resolveStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+        if ($journal->student_id !== $student->id) {
             return response()->json(['message' => 'Jurnal tidak ditemukan.'], 404);
         }
 
@@ -107,7 +132,7 @@ class StudentApiController extends Controller
             'activity' => ['required', 'string', 'max:2000'],
             'obstacles' => ['nullable', 'string', 'max:1000'],
             'progress' => ['nullable', 'string', 'max:1000'],
-            'photo' => ['nullable', 'image', 'max:5120'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $photoPath = $journal->photo;
@@ -149,8 +174,11 @@ class StudentApiController extends Controller
 
     public function destroyJournal(Request $request, Journal $journal): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student || $journal->student_id !== $student->id) {
+        $student = $this->resolveStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+        if ($journal->student_id !== $student->id) {
             return response()->json(['message' => 'Jurnal tidak ditemukan.'], 404);
         }
 
@@ -164,9 +192,14 @@ class StudentApiController extends Controller
 
     public function projects(Request $request): JsonResponse
     {
-        $myStudentId = $request->user()?->student?->id;
+        $student = $this->resolveStudent($request, allowCompleted: true);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+
+        $myStudentId = $student->id;
         $projects = Project::query()
-            ->with('student.user')
+            ->with(['student:id,user_id', 'student.user:id,name'])
             ->latest()
             ->limit(30)
             ->get()
@@ -181,7 +214,7 @@ class StudentApiController extends Controller
                 'project_url' => $p->project_url,
                 'file_url' => $p->file_url,
                 'student_name' => $p->student?->user?->name,
-                'is_owner' => $myStudentId !== null && $p->student_id === $myStudentId,
+                'is_owner' => $p->student_id === $myStudentId,
                 'description' => $p->description,
             ]);
 
@@ -190,17 +223,17 @@ class StudentApiController extends Controller
 
     public function storeProject(Request $request): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student) {
-            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
+        $student = $this->resolveStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
         }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:3000'],
             'category' => ['nullable', 'string', 'max:50'],
-            'project_url' => ['nullable', 'url', 'max:500'],
-            'file' => ['nullable', 'file', 'max:10240'],
+            'project_url' => ['nullable', 'url:http,https', 'max:500'],
+            'file' => ['nullable', 'file', 'mimes:'.self::PROJECT_FILE_MIMES, 'max:10240'],
         ]);
 
         $filePath = $request->hasFile('file')
@@ -233,8 +266,11 @@ class StudentApiController extends Controller
 
     public function updateProject(Request $request, Project $project): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student || $project->student_id !== $student->id) {
+        $student = $this->resolveStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+        if ($project->student_id !== $student->id) {
             return response()->json(['message' => 'Proyek tidak ditemukan.'], 404);
         }
 
@@ -242,8 +278,8 @@ class StudentApiController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:3000'],
             'category' => ['nullable', 'string', 'max:50'],
-            'project_url' => ['nullable', 'url', 'max:500'],
-            'file' => ['nullable', 'file', 'max:10240'],
+            'project_url' => ['nullable', 'url:http,https', 'max:500'],
+            'file' => ['nullable', 'file', 'mimes:'.self::PROJECT_FILE_MIMES, 'max:10240'],
         ]);
 
         $filePath = $project->file_path;
@@ -276,8 +312,11 @@ class StudentApiController extends Controller
 
     public function destroyProject(Request $request, Project $project): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student || $project->student_id !== $student->id) {
+        $student = $this->resolveStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+        if ($project->student_id !== $student->id) {
             return response()->json(['message' => 'Proyek tidak ditemukan.'], 404);
         }
 
@@ -291,9 +330,9 @@ class StudentApiController extends Controller
 
     public function payments(Request $request): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student) {
-            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
+        $student = $this->resolveStudent($request, allowCompleted: true);
+        if ($student instanceof JsonResponse) {
+            return $student;
         }
 
         $payments = StudentPayment::query()
@@ -307,6 +346,7 @@ class StudentApiController extends Controller
 
         return response()->json([
             'summary' => [
+                'student_name' => $request->user()?->name,
                 'is_boarding' => (bool) $student->is_boarding,
                 'boarding_label' => $student->is_boarding ? 'Kos / Boarding' : 'Reguler / PP',
                 'monthly_fee' => $monthlyFee,
@@ -325,7 +365,7 @@ class StudentApiController extends Controller
                 'paid_at' => $p->paid_at?->toDateString(),
                 'proof_url' => $p->proof_url,
                 'receipt_url' => $p->status === 'LUNAS'
-                    ? \Illuminate\Support\Facades\URL::signedRoute('payments.receipt.signed', ['payment' => $p->id])
+                    ? URL::signedRoute('payments.receipt.signed', ['payment' => $p->id])
                     : null,
                 'notes' => $p->notes,
             ])->values(),
@@ -334,15 +374,25 @@ class StudentApiController extends Controller
 
     public function uploadPaymentProof(Request $request, StudentPayment $payment): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student || $payment->student_id !== $student->id) {
+        $student = $this->resolveStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+        if ($payment->student_id !== $student->id) {
             return response()->json(['message' => 'Tagihan tidak ditemukan.'], 404);
+        }
+        if ($payment->status === 'LUNAS') {
+            return response()->json(['message' => 'Tagihan ini sudah berstatus LUNAS dan tidak dapat diubah.'], 422);
         }
 
         $validated = $request->validate([
-            'proof' => ['required', 'image', 'max:5120'],
+            'proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
+
+        if ($payment->proof_photo) {
+            Storage::disk('public')->delete($payment->proof_photo);
+        }
 
         $path = $request->file('proof')->store('payments/'.now()->format('Y-m'), 'public');
 
@@ -366,13 +416,13 @@ class StudentApiController extends Controller
 
     public function payAllPayments(Request $request): JsonResponse
     {
-        $student = $request->user()->student;
-        if (! $student) {
-            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
+        $student = $this->resolveStudent($request);
+        if ($student instanceof JsonResponse) {
+            return $student;
         }
 
         $validated = $request->validate([
-            'proof' => ['required', 'image', 'max:5120'],
+            'proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -404,12 +454,17 @@ class StudentApiController extends Controller
 
     public function storeTestimonial(Request $request): JsonResponse
     {
+        $student = $this->resolveStudent($request, allowCompleted: true);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+
         $user = $request->user()->load('student.school', 'student.major');
 
         $validated = $request->validate([
             'quote' => ['required', 'string', 'max:800'],
             'rating' => ['nullable', 'integer', 'min:1', 'max:5'],
-            'photo' => ['nullable', 'image', 'max:5120'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $photoPath = $request->hasFile('photo')
@@ -426,6 +481,8 @@ class StudentApiController extends Controller
             'is_featured' => true,
         ]);
 
+        SecurityHelper::forgetLandingHome();
+
         return response()->json([
             'message' => 'Testimoni berhasil dikirim. Terima kasih!',
             'data' => $testimonial,
@@ -434,11 +491,13 @@ class StudentApiController extends Controller
 
     public function notifications(Request $request): JsonResponse
     {
+        $userId = $request->user()->id;
+
         $items = UserNotification::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $userId)
             ->latest()
             ->limit(30)
-            ->get()
+            ->get(['id', 'type', 'title', 'body', 'data', 'read_at', 'created_at'])
             ->map(fn (UserNotification $n) => [
                 'id' => $n->id,
                 'type' => $n->type,
@@ -451,7 +510,7 @@ class StudentApiController extends Controller
             ]);
 
         $unreadCount = UserNotification::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $userId)
             ->whereNull('read_at')
             ->count();
 

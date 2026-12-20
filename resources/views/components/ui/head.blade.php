@@ -100,6 +100,7 @@
         position: relative;
         display: flex;
         align-items: center;
+        overflow: hidden;
         background-color: #F4F7FC;
         border: 1.5px solid transparent;
         border-radius: 18px;
@@ -122,11 +123,28 @@
         transform: scale(1.06);
     }
     .gs-field-wrap input,
+    .gs-field-wrap input:focus,
+    .gs-field-wrap input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):focus,
     .gs-field-wrap select,
-    .gs-field-wrap textarea {
-        background: transparent !important;
+    .gs-field-wrap select:focus,
+    .gs-field-wrap textarea,
+    .gs-field-wrap textarea:focus {
+        background-color: transparent !important;
         border: none !important;
         box-shadow: none !important;
+        outline: none !important;
+    }
+    .gs-field-wrap input:-webkit-autofill,
+    .gs-field-wrap input:-webkit-autofill:hover {
+        -webkit-box-shadow: 0 0 0 1000px #F4F7FC inset !important;
+        -webkit-text-fill-color: #121316 !important;
+        caret-color: #121316;
+        transition: background-color 9999s ease-in-out 0s;
+    }
+    .gs-field-wrap input:-webkit-autofill:focus {
+        -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+        -webkit-text-fill-color: #121316 !important;
+        caret-color: #121316;
     }
 
     /* Custom Slim Scrollbar */

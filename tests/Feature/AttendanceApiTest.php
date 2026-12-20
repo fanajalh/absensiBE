@@ -68,6 +68,7 @@ class AttendanceApiTest extends TestCase
     public function test_check_in_rejects_outside_geofence_and_accepts_inside_geofence(): void
     {
         Storage::fake('public');
+        $this->travelTo(today()->setTime(7, 45));
         $user = $this->createApprovedStudent();
         $token = $user->createToken('test')->plainTextToken;
 
@@ -76,7 +77,7 @@ class AttendanceApiTest extends TestCase
             ->post('/api/v1/attendance/check-in', [
                 'latitude' => -7.4900000,
                 'longitude' => 109.6900000,
-                'photo' => UploadedFile::fake()->image('selfie.jpg'),
+                'photo' => UploadedFile::fake()->image('selfie.jpg', 320, 320),
             ], ['Accept' => 'application/json'])
             ->assertStatus(422);
 
@@ -85,17 +86,18 @@ class AttendanceApiTest extends TestCase
             ->post('/api/v1/attendance/check-in', [
                 'latitude' => -7.3900500,
                 'longitude' => 109.6900500,
-                'photo' => UploadedFile::fake()->image('selfie.jpg'),
+                'photo' => UploadedFile::fake()->image('selfie.jpg', 320, 320),
             ], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('attendance.date', today()->toDateString());
 
-        // Check-out inside geofence
+        // Check-out inside geofence (after check_out_start)
+        $this->travelTo(today()->setTime(16, 15));
         $this->withToken($token)
             ->post('/api/v1/attendance/check-out', [
                 'latitude' => -7.3900500,
                 'longitude' => 109.6900500,
-                'photo' => UploadedFile::fake()->image('selfie-out.jpg'),
+                'photo' => UploadedFile::fake()->image('selfie-out.jpg', 320, 320),
             ], ['Accept' => 'application/json'])
             ->assertOk();
 

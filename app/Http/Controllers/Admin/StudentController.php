@@ -9,6 +9,7 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\SecurityHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -70,8 +71,8 @@ class StudentController extends Controller
 
         DB::transaction(function () use ($validated, $request) {
             $user = User::query()->create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
+                'name' => trim($validated['name']),
+                'email' => strtolower(trim($validated['email'])),
                 'password' => Hash::make($validated['password']),
                 'role' => 'siswa',
                 'phone' => $validated['phone'] ?? null,
@@ -92,6 +93,8 @@ class StudentController extends Controller
                 'status' => $validated['status'],
             ]);
         });
+
+        SecurityHelper::forgetAdminCounts();
 
         return redirect()->route('admin.students.index')->with('success', 'Data siswa PKL berhasil ditambahkan.');
     }
@@ -115,6 +118,10 @@ class StudentController extends Controller
 
         $student->update(['status' => $validated['status']]);
 
+        if ($validated['status'] === 'REJECTED') {
+            $student->user?->tokens()->delete();
+        }
+
         if ($validated['status'] === 'APPROVED') {
             UserNotification::notifyUser(
                 $student->user_id,
@@ -125,13 +132,18 @@ class StudentController extends Controller
             );
         }
 
+        SecurityHelper::forgetAdminCounts();
+
         return back()->with('success', 'Status '.$student->user->name.' diubah menjadi '.$validated['status'].'.');
     }
 
     public function destroy(Student $student): RedirectResponse
     {
         $name = $student->user?->name ?? 'Siswa';
+        $student->user?->tokens()->delete();
         $student->user?->delete();
+
+        SecurityHelper::forgetAdminCounts();
 
         return back()->with('success', "Data {$name} berhasil dihapus.");
     }
@@ -160,7 +172,7 @@ class StudentController extends Controller
                     ? $student->start_date->format('d/m/y').' - '.$student->end_date->format('d/m/y')
                     : '-';
 
-                fputcsv($out, [
+                fputcsv($out, SecurityHelper::sanitizeCsvRow([
                     $i + 1,
                     $student->user?->name ?? '-',
                     $student->user?->email ?? '-',
@@ -171,7 +183,7 @@ class StudentController extends Controller
                     $student->duration_label,
                     $student->mentor?->name ?? 'Belum Ada',
                     $student->status,
-                ]);
+                ]));
             }
 
             fclose($out);
