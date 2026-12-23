@@ -1024,5 +1024,6 @@
         window.addEventListener('resize', closePopover);
     })();
 </script>
+<x-ui.confirm-modal />
 </body>
 </html>

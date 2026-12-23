@@ -220,5 +220,6 @@
         </nav>
     </div>
 </div>
+<x-ui.confirm-modal />
 </body>
 </html>
