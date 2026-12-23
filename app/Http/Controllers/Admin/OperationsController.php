@@ -63,12 +63,21 @@ class OperationsController extends Controller
 
     public function payments(): View
     {
-        $payments = StudentPayment::query()->with(['student.user', 'student.school'])->latest()->paginate(15);
+        StudentPayment::syncAllMonthlyBills();
+
         $students = Student::query()
-            ->select(['id', 'user_id'])
-            ->with('user:id,name')
+            ->where(function ($q) {
+                $q->whereIn('status', ['APPROVED', 'COMPLETED'])
+                    ->orWhereHas('payments');
+            })
+            ->with([
+                'user:id,name,avatar',
+                'school:id,name',
+                'payments' => fn ($q) => $q->orderByRaw('COALESCE(due_date, created_at) asc')->orderBy('id'),
+            ])
             ->get()
-            ->sortBy(fn ($s) => $s->user?->name);
+            ->sortBy(fn (Student $s) => ($s->status === 'APPROVED' ? '0_' : '1_').strtolower($s->user?->name ?? ''))
+            ->values();
 
         $sums = StudentPayment::query()
             ->selectRaw('status, sum(amount) as total')
@@ -78,7 +87,29 @@ class OperationsController extends Controller
         $totalLunas = (int) ($sums['LUNAS'] ?? 0);
         $totalBelum = (int) (($sums['BELUM'] ?? 0) + ($sums['PENDING'] ?? 0) + ($sums['WAITING'] ?? 0));
 
-        return view('admin.ops.payments', compact('payments', 'students', 'totalLunas', 'totalBelum'));
+        return view('admin.ops.payments', compact('students', 'totalLunas', 'totalBelum'));
+    }
+
+    public function generateMonthlyPayments(): RedirectResponse
+    {
+        $created = StudentPayment::syncAllMonthlyBills();
+
+        $msg = $created > 0
+            ? $created.' tagihan bulanan PKL berhasil digenerate.'
+            : 'Semua tagihan bulanan siswa PKL sudah lengkap.';
+
+        return back()->with('success', $msg);
+    }
+
+    public function createPayment(): View
+    {
+        $students = Student::query()
+            ->select(['id', 'user_id'])
+            ->with('user:id,name')
+            ->get()
+            ->sortBy(fn ($s) => $s->user?->name);
+
+        return view('admin.ops.payments-create', compact('students'));
     }
 
     public function storePayment(Request $request): RedirectResponse
@@ -114,7 +145,69 @@ class OperationsController extends Controller
             );
         }
 
-        return back()->with('success', 'Data pembayaran siswa berhasil dicatat.');
+        return redirect()->route('admin.payments.index')->with('success', 'Data pembayaran siswa berhasil dicatat.');
+    }
+
+    public function editPayment(StudentPayment $payment): View
+    {
+        $students = Student::query()
+            ->select(['id', 'user_id'])
+            ->with('user:id,name')
+            ->get()
+            ->sortBy(fn ($s) => $s->user?->name);
+
+        return view('admin.ops.payments-edit', compact('payment', 'students'));
+    }
+
+    public function updatePayment(Request $request, StudentPayment $payment): RedirectResponse
+    {
+        $validated = $request->validate([
+            'student_id' => ['required', 'exists:students,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'period_type' => ['nullable', 'string', 'max:40'],
+            'due_date' => ['nullable', 'date'],
+            'amount' => ['required', 'integer', 'min:0'],
+            'status' => ['required', 'in:BELUM,WAITING,LUNAS'],
+            'paid_at' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if (empty($validated['period_type'])) {
+            $validated['period_type'] = $payment->period_type ?? 'PERIODE BULANAN';
+        }
+        if ($validated['status'] === 'LUNAS' && empty($validated['paid_at'])) {
+            $validated['paid_at'] = today()->toDateString();
+        }
+
+        $payment->update($validated);
+
+        return redirect()->route('admin.payments.index')->with('success', 'Data tagihan berhasil diperbarui.');
+    }
+
+    public function togglePaymentMode(StudentPayment $payment): RedirectResponse
+    {
+        if ($payment->status === 'LUNAS') {
+            return back()->with('error', 'Tagihan yang sudah LUNAS tidak dapat diubah paketnya.');
+        }
+
+        $isCurrentlyPp = str_contains(strtoupper((string) $payment->period_type), 'PP')
+            || (int) $payment->amount <= StudentPayment::PP_AMOUNT;
+
+        if ($isCurrentlyPp) {
+            $payment->update([
+                'period_type' => StudentPayment::BOARDING_LABEL,
+                'amount' => StudentPayment::BOARDING_AMOUNT,
+            ]);
+            $modeLabel = 'BOARDING (KOS) · Rp 300.000';
+        } else {
+            $payment->update([
+                'period_type' => StudentPayment::PP_LABEL,
+                'amount' => StudentPayment::PP_AMOUNT,
+            ]);
+            $modeLabel = 'PP (LAJU) · Rp 100.000';
+        }
+
+        return back()->with('success', 'Tagihan "'.$payment->title.'" diubah ke '.$modeLabel.'.');
     }
 
     public function markPaymentPaid(StudentPayment $payment): RedirectResponse
@@ -137,10 +230,6 @@ class OperationsController extends Controller
 
     public function paymentReceipt(StudentPayment $payment): View
     {
-        if ($payment->status !== 'LUNAS') {
-            abort(403, 'Kwitansi hanya tersedia untuk tagihan yang sudah LUNAS.');
-        }
-
         $payment->load(['student.user', 'student.school', 'student.major']);
 
         return view('receipts.payment', compact('payment'));
@@ -171,6 +260,11 @@ class OperationsController extends Controller
         return view('admin.ops.cashbooks', compact('entries', 'totalMasuk', 'totalKeluar', 'saldo'));
     }
 
+    public function createCashbook(): View
+    {
+        return view('admin.ops.cashbooks-create');
+    }
+
     public function storeCashbook(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -183,7 +277,27 @@ class OperationsController extends Controller
 
         Cashbook::query()->create($validated);
 
-        return back()->with('success', 'Transaksi kas berhasil dicatat.');
+        return redirect()->route('admin.cashbooks.index')->with('success', 'Transaksi kas berhasil dicatat.');
+    }
+
+    public function editCashbook(Cashbook $cashbook): View
+    {
+        return view('admin.ops.cashbooks-edit', compact('cashbook'));
+    }
+
+    public function updateCashbook(Request $request, Cashbook $cashbook): RedirectResponse
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date'],
+            'type' => ['required', 'in:MASUK,KELUAR'],
+            'category' => ['required', 'string', 'max:60'],
+            'description' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $cashbook->update($validated);
+
+        return redirect()->route('admin.cashbooks.index')->with('success', 'Transaksi kas berhasil diperbarui.');
     }
 
     public function destroyCashbook(Cashbook $cashbook): RedirectResponse
@@ -195,6 +309,8 @@ class OperationsController extends Controller
 
     public function alumni(): View
     {
+        Student::autoGraduateExpired();
+
         $alumni = Student::query()
             ->with(['user', 'school', 'major', 'mentor'])
             ->where('status', 'COMPLETED')
@@ -219,5 +335,13 @@ class OperationsController extends Controller
         SecurityHelper::forgetAdminCounts();
 
         return back()->with('success', 'Siswa berhasil diluluskan ke Data Alumni.');
+    }
+
+    public function activateStudent(Student $student): RedirectResponse
+    {
+        $student->update(['status' => 'APPROVED']);
+        SecurityHelper::forgetAdminCounts();
+
+        return back()->with('success', ($student->user?->name ?? 'Alumni').' berhasil diaktifkan kembali menjadi Siswa PKL.');
     }
 }

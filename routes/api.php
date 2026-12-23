@@ -27,15 +27,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/student/journals', [StudentApiController::class, 'storeJournal']);
         Route::post('/student/journals/{journal}', [StudentApiController::class, 'updateJournal']);
         Route::delete('/student/journals/{journal}', [StudentApiController::class, 'destroyJournal']);
-        Route::get('/student/projects', [StudentApiController::class, 'projects']);
-        Route::post('/student/projects', [StudentApiController::class, 'storeProject']);
-        Route::post('/student/projects/{project}', [StudentApiController::class, 'updateProject']);
-        Route::delete('/student/projects/{project}', [StudentApiController::class, 'destroyProject']);
         Route::get('/student/payments', [StudentApiController::class, 'payments']);
         Route::post('/student/payments/pay-all', [StudentApiController::class, 'payAllPayments']);
         Route::post('/student/payments/{payment}/proof', [StudentApiController::class, 'uploadPaymentProof']);
         Route::post('/student/testimonials', [StudentApiController::class, 'storeTestimonial']);
         Route::get('/student/notifications', [StudentApiController::class, 'notifications']);
         Route::post('/student/notifications/read-all', [StudentApiController::class, 'markNotificationsRead']);
+        Route::post('/student/avatar', [StudentApiController::class, 'updateAvatar']);
     });
 });

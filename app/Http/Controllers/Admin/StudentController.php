@@ -7,6 +7,7 @@ use App\Models\Major;
 use App\Models\Mentor;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\StudentPayment;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Support\SecurityHelper;
@@ -21,6 +22,8 @@ class StudentController extends Controller
 {
     public function index(Request $request): View
     {
+        Student::autoGraduateExpired();
+
         $tab = $request->string('tab')->toString() ?: 'all';
         $search = trim($request->string('search')->toString());
 
@@ -48,6 +51,15 @@ class StudentController extends Controller
         $majors = Major::query()->orderBy('name')->get();
 
         return view('admin.students.index', compact('students', 'mentors', 'schools', 'majors', 'tab', 'search'));
+    }
+
+    public function create(): View
+    {
+        $mentors = Mentor::query()->where('is_active', true)->orderBy('name')->get();
+        $schools = School::query()->orderBy('name')->get();
+        $majors = Major::query()->orderBy('name')->get();
+
+        return view('admin.students.create', compact('mentors', 'schools', 'majors'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -78,7 +90,7 @@ class StudentController extends Controller
                 'phone' => $validated['phone'] ?? null,
             ]);
 
-            Student::query()->create([
+            $student = Student::query()->create([
                 'user_id' => $user->id,
                 'school_id' => $validated['school_id'] ?? null,
                 'major_id' => $validated['major_id'] ?? null,
@@ -92,11 +104,75 @@ class StudentController extends Controller
                 'end_date' => $validated['end_date'] ?? null,
                 'status' => $validated['status'],
             ]);
+
+            StudentPayment::syncMonthlyBillsForStudent($student);
         });
 
         SecurityHelper::forgetAdminCounts();
 
         return redirect()->route('admin.students.index')->with('success', 'Data siswa PKL berhasil ditambahkan.');
+    }
+
+    public function edit(Student $student): View
+    {
+        $student->load('user');
+        $mentors = Mentor::query()->where('is_active', true)->orderBy('name')->get();
+        $schools = School::query()->orderBy('name')->get();
+        $majors = Major::query()->orderBy('name')->get();
+
+        return view('admin.students.edit', compact('student', 'mentors', 'schools', 'majors'));
+    }
+
+    public function update(Request $request, Student $student): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'unique:users,email,'.$student->user_id],
+            'password' => ['nullable', 'string', 'min:6'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'nis' => ['nullable', 'string', 'max:50'],
+            'gender' => ['required', 'in:LAKI-LAKI,PEREMPUAN'],
+            'school_id' => ['nullable', 'exists:schools,id'],
+            'major_id' => ['nullable', 'exists:majors,id'],
+            'mentor_id' => ['nullable', 'exists:mentors,id'],
+            'has_laptop' => ['nullable', 'boolean'],
+            'is_boarding' => ['nullable', 'boolean'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'status' => ['required', 'in:PENDING,APPROVED,REJECTED,COMPLETED'],
+        ]);
+
+        DB::transaction(function () use ($validated, $request, $student) {
+            $userPayload = [
+                'name' => trim($validated['name']),
+                'email' => strtolower(trim($validated['email'])),
+                'phone' => $validated['phone'] ?? null,
+            ];
+            if (! empty($validated['password'])) {
+                $userPayload['password'] = Hash::make($validated['password']);
+            }
+            $student->user?->update($userPayload);
+
+            $student->update([
+                'school_id' => $validated['school_id'] ?? null,
+                'major_id' => $validated['major_id'] ?? null,
+                'mentor_id' => $validated['mentor_id'] ?? null,
+                'nis' => $validated['nis'] ?? null,
+                'gender' => $validated['gender'],
+                'phone' => $validated['phone'] ?? null,
+                'has_laptop' => $request->boolean('has_laptop'),
+                'is_boarding' => $request->boolean('is_boarding'),
+                'start_date' => $validated['start_date'] ?? null,
+                'end_date' => $validated['end_date'] ?? null,
+                'status' => $validated['status'],
+            ]);
+
+            StudentPayment::syncMonthlyBillsForStudent($student->fresh());
+        });
+
+        SecurityHelper::forgetAdminCounts();
+
+        return redirect()->route('admin.students.index')->with('success', 'Data siswa '.$validated['name'].' berhasil diperbarui.');
     }
 
     public function updateMentor(Request $request, Student $student): RedirectResponse
@@ -108,6 +184,18 @@ class StudentController extends Controller
         $student->update(['mentor_id' => $validated['mentor_id']]);
 
         return back()->with('success', 'Mentor untuk '.$student->user->name.' berhasil diperbarui.');
+    }
+
+    public function updateBoarding(Request $request, Student $student): RedirectResponse
+    {
+        $validated = $request->validate([
+            'is_boarding' => ['required', 'boolean'],
+        ]);
+
+        $student->update(['is_boarding' => (bool) $validated['is_boarding']]);
+        $label = $student->is_boarding ? 'Boarding (Kos)' : 'PP (Laju)';
+
+        return back()->with('success', 'Status tinggal '.$student->user?->name.' diubah menjadi '.$label.'.');
     }
 
     public function updateStatus(Request $request, Student $student): RedirectResponse
@@ -123,6 +211,8 @@ class StudentController extends Controller
         }
 
         if ($validated['status'] === 'APPROVED') {
+            StudentPayment::syncMonthlyBillsForStudent($student->fresh());
+
             UserNotification::notifyUser(
                 $student->user_id,
                 'student_approved',
@@ -150,11 +240,16 @@ class StudentController extends Controller
 
     public function recap(Request $request): View
     {
+        Student::autoGraduateExpired();
+
         $students = $this->recapQuery($request)->get();
+        $groupedStudents = $students
+            ->groupBy(fn (Student $s) => $s->school?->name ?? 'Tanpa Sekolah')
+            ->sortKeys();
         $schools = School::query()->orderBy('name')->get();
         $majors = Major::query()->orderBy('name')->get();
 
-        return view('admin.students.recap', compact('students', 'schools', 'majors'));
+        return view('admin.students.recap', compact('students', 'groupedStudents', 'schools', 'majors'));
     }
 
     public function exportRecap(Request $request): StreamedResponse

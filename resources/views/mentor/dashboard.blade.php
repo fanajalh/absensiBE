@@ -9,8 +9,7 @@
         <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase tracking-wider">Panel Mentor</span>
-                    <h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-1.5">Dashboard Mentor</h1>
+                    <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Dashboard Mentor</h1>
                     <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">
                         Selamat datang, <span class="font-extrabold text-white">{{ $mentor->name }}</span> · {{ $mentor->division ?: 'Pembimbing Lapangan' }}
                     </p>
@@ -27,7 +26,7 @@
 
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <a href="{{ route('mentor.students.index') }}" class="p-4 rounded-[22px] bg-[#C8FF3E] text-[#121316] transition hover:-translate-y-0.5">
-                    <div class="text-[11px] font-extrabold uppercase opacity-75">Siswa Bimbingan</div>
+                    <div class="text-[11px] font-extrabold uppercase text-[#121316]">Siswa Bimbingan</div>
                     <div class="text-3xl font-black gs-tabular mt-1">{{ $stats['total_students'] }}</div>
                     <div class="text-[11px] font-bold mt-1">{{ $stats['approved_students'] }} aktif</div>
                 </a>
@@ -42,9 +41,9 @@
                     <div class="text-[11px] font-semibold text-[#EAF2FF] mt-1">Melewati jam masuk</div>
                 </div>
                 <a href="{{ route('mentor.journals.index') }}" class="p-4 rounded-[22px] bg-[#121316] text-white transition hover:-translate-y-0.5">
-                    <div class="text-[11px] font-extrabold uppercase text-white/60">Jurnal Menunggu</div>
+                    <div class="text-[11px] font-extrabold uppercase text-[#CBD5E1]">Jurnal Menunggu</div>
                     <div class="text-3xl font-black text-[#C8FF3E] gs-tabular mt-1">{{ $stats['pending_journals'] }}</div>
-                    <div class="text-[11px] font-semibold text-white/75 mt-1">Perlu direview</div>
+                    <div class="text-[11px] font-semibold text-[#CBD5E1] mt-1">Perlu direview</div>
                 </a>
             </div>
         </section>

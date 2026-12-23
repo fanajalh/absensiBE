@@ -78,7 +78,7 @@ class DashboardController extends Controller
                 'count' => $count,
                 'pct' => $pct,
                 'is_today' => $i === 0,
-                'is_weekend' => $day->isWeekend(),
+                'is_weekend' => in_array($day->dayOfWeekIso, [1, 2], true),
             ];
         }
 

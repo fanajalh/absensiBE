@@ -5,9 +5,8 @@
 @section('content')
     <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-wrap items-center justify-between gap-4">
         <div>
-            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Master Data</span>
-            <h1 class="text-2xl font-black tracking-tight mt-1">Data Alumni PKL</h1>
-            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Arsip siswa yang telah menyelesaikan program PKL di Griyasoft</p>
+            <h1 class="text-2xl font-black tracking-tight">Data Alumni PKL</h1>
+            <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Arsip siswa yang telah menyelesaikan program PKL (otomatis pindah saat tanggal selesai PKL lewat)</p>
         </div>
 
         <form method="POST" action="{{ route('admin.alumni.graduate') }}" class="flex flex-wrap items-center gap-2">
@@ -30,7 +29,8 @@
                     <th class="py-4 px-4">Sekolah & Jurusan</th>
                     <th class="py-4 px-4">Periode PKL</th>
                     <th class="py-4 px-4">Mentor</th>
-                    <th class="py-4 px-5 text-right">Status</th>
+                    <th class="py-4 px-4 text-center">Status</th>
+                    <th class="py-4 px-5 text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -48,12 +48,26 @@
                             {{ $al->start_date?->format('d/m/y') ?? '-' }} - {{ $al->end_date?->format('d/m/y') ?? '-' }}
                         </td>
                         <td class="py-4 px-4 text-xs text-ink-700">{{ $al->mentor?->name ?? '-' }}</td>
-                        <td class="py-4 px-5 text-right">
+                        <td class="py-4 px-4 text-center">
                             <x-ui.badge tone="success">ALUMNI</x-ui.badge>
+                        </td>
+                        <td class="py-4 px-5 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                <a href="{{ route('admin.students.edit', $al) }}"
+                                   class="px-3 py-1 rounded-full bg-[#121316] hover:bg-[#23262E] text-[#C8FF3E] text-xs font-bold transition">
+                                    Edit
+                                </a>
+                                <form method="POST" action="{{ route('admin.alumni.activate', $al) }}" class="inline">
+                                    @csrf @method('PATCH')
+                                    <button class="px-3 py-1 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold cursor-pointer transition">
+                                        Aktifkan
+                                    </button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><x-ui.empty-state character="ready" title="Belum ada data alumni" subtitle="Gunakan dropdown di atas untuk meluluskan siswa aktif." size="w-28 h-28" /></td></tr>
+                    <tr><td colspan="6"><x-ui.empty-state character="ready" title="Belum ada data alumni" subtitle="Gunakan dropdown di atas untuk meluluskan siswa aktif." size="w-28 h-28" /></td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -1,122 +1,162 @@
 @extends('layouts.student')
 
-@section('title', 'Setting & Profil')
+@section('title', 'Pengaturan & Fitur')
 
 @section('content')
 @php
     $gender = strtoupper((string) ($student->gender ?? ''));
-    $defaultAvatar = str_contains($gender, 'PEREMPUAN') ? '/images/avatars/female_1.svg' : '/images/avatars/male_1.svg';
+    $isFemale = str_contains($gender, 'PEREMPUAN');
+    $avatarUrl = $student->user?->avatar_url ?? ($isFemale ? '/avatars/female_1.svg' : '/avatars/male_1.svg');
+    $totalDays = ($student->start_date && $student->end_date)
+        ? max(1, (int) $student->start_date->diffInDays($student->end_date))
+        : 120;
+    $elapsedDays = $student->start_date
+        ? (int) max(0, min($totalDays, $student->start_date->diffInDays(now(), false)))
+        : 0;
+    $progressPct = (int) round(($elapsedDays / max(1, $totalDays)) * 100);
+    $hadirCount = \App\Models\Attendance::query()->where('student_id', $student->id)->whereIn('status', ['HADIR', 'TERLAMBAT'])->count();
+    $journalCount = \App\Models\Journal::query()->where('student_id', $student->id)->count();
 @endphp
 
 <div class="space-y-4">
+    {{-- 1:1 Screenshot 4: Blue Header + Acid-Lime Profile Card --}}
     <section class="bg-[#0A74FF] rounded-b-[32px] lg:rounded-[30px] px-4 sm:px-5 pt-5 pb-6 text-white">
-        <div class="flex items-center justify-between mb-4">
-            <h1 class="text-[22px] font-black tracking-tight">Setting & Profil</h1>
-            <span class="px-3 py-1 rounded-full bg-[#C8FF3E] text-[#121316] text-[10.5px] font-extrabold">{{ $student->status }}</span>
-        </div>
+        <h1 class="text-[22px] font-black tracking-tight mb-4">Pengaturan &amp; Fitur</h1>
 
-        <div class="p-4 rounded-[24px] bg-[#2183FF] flex items-center gap-3.5">
-            <img data-student-avatar src="{{ $defaultAvatar }}" alt="Avatar"
-                 class="w-[56px] h-[56px] rounded-full border-[2.5px] border-[#C8FF3E] bg-white object-cover shrink-0">
+        <div class="p-4 rounded-[24px] bg-[#C8FF3E] flex items-center gap-3.5 text-[#121316]">
+            <a href="{{ route('student.biodata') }}#avatar-picker" class="relative shrink-0">
+                <img data-student-avatar src="{{ $avatarUrl }}" alt="Avatar"
+                     class="w-[56px] h-[56px] rounded-full border-[2.5px] border-white bg-white object-cover">
+                <span class="absolute -right-0.5 -bottom-0.5 w-6 h-6 rounded-full bg-[#0A74FF] border-2 border-white text-white flex items-center justify-center">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6-6 3 3-6 6H9v-3z"/></svg>
+                </span>
+            </a>
             <div class="min-w-0 flex-1">
-                <div class="text-[16px] font-black text-white truncate">{{ $student->user?->name }}</div>
-                <div class="text-[12px] text-[#EAF2FF] truncate">{{ $student->user?->email }}</div>
-                <div class="text-[11px] font-bold text-[#C8FF3E] mt-0.5 truncate">{{ $student->school?->name ?? 'Peserta PKL' }}</div>
+                <div class="text-[16px] font-black text-[#121316] truncate">{{ $student->user?->name ?? 'Siswa PKL' }}</div>
+                <div class="text-[12px] font-semibold text-[#121316] truncate">{{ $student->school?->name ?? '-' }}</div>
             </div>
+            <a href="{{ route('student.biodata') }}" class="px-3.5 py-2 rounded-full bg-[#121316] text-[#C8FF3E] text-xs font-extrabold whitespace-nowrap shrink-0">
+                Profil &rsaquo;
+            </a>
         </div>
     </section>
 
-    <div class="px-4 lg:px-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {{-- Informasi PKL & Pilih Avatar --}}
-        <div class="lg:col-span-6 space-y-4">
-            <div class="bg-white rounded-[24px] p-5 space-y-3">
-                <h2 class="text-[15px] font-black text-[#121316]">Informasi Peserta PKL</h2>
-                <div class="divide-y divide-[#E2E8F2] text-xs">
-                    <div class="py-2.5 flex justify-between gap-2">
-                        <span class="text-[#475569] font-semibold">Sekolah</span>
-                        <span class="font-extrabold text-[#121316] text-right">{{ $student->school?->name ?? '-' }}</span>
+    <div class="px-4 lg:px-0 space-y-4">
+        {{-- PKL Progress Card --}}
+        <div class="bg-white rounded-[24px] p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <div class="text-[11px] font-extrabold text-[#0A74FF]">PKL &middot; Periode PKL Aktif</div>
+                    <div class="text-[17px] font-black text-[#121316] mt-0.5 gs-tabular">Hari ke-{{ $elapsedDays }} dari {{ $totalDays }} hari</div>
+                    <div class="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-[#EAF2FF] text-[#121316] text-[11px] font-bold">
+                        <span>Mentor: {{ $student->mentor?->name ?? 'Belum ditentukan' }}</span>
                     </div>
-                    <div class="py-2.5 flex justify-between gap-2">
-                        <span class="text-[#475569] font-semibold">Program Keahlian</span>
-                        <span class="font-extrabold text-[#121316] text-right">{{ $student->major?->name ?? '-' }}</span>
-                    </div>
-                    <div class="py-2.5 flex justify-between gap-2">
-                        <span class="text-[#475569] font-semibold">Mentor Pembimbing</span>
-                        <span class="font-extrabold text-[#0A74FF] text-right">{{ $student->mentor?->name ?? 'Belum ditentukan' }}</span>
-                    </div>
-                    <div class="py-2.5 flex justify-between gap-2">
-                        <span class="text-[#475569] font-semibold">Periode PKL</span>
-                        <span class="font-extrabold text-[#121316] text-right gs-tabular">
-                            {{ $student->start_date?->format('d/m/Y') ?? '-' }} – {{ $student->end_date?->format('d/m/Y') ?? '-' }}
+                </div>
+                <div class="w-16 h-16 rounded-full border-[5px] border-[#E2E8F0] flex flex-col items-center justify-center shrink-0">
+                    <span class="text-[13px] font-black text-[#121316] gs-tabular leading-none">{{ $progressPct }}%</span>
+                    <span class="text-[8px] font-extrabold text-[#64748B] tracking-wider mt-0.5">PROGRES</span>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-[#F1F5F9] grid grid-cols-3 text-center divide-x divide-[#F1F5F9]">
+                <div>
+                    <div class="text-[18px] font-black text-[#121316] gs-tabular">{{ $hadirCount }}</div>
+                    <div class="text-[11px] font-semibold text-[#64748B]">Hadir</div>
+                </div>
+                <div>
+                    <div class="text-[18px] font-black text-[#121316] gs-tabular">{{ $journalCount }}</div>
+                    <div class="text-[11px] font-semibold text-[#64748B]">Jurnal</div>
+                </div>
+                <div>
+                    <div class="text-[18px] font-black text-[#121316] gs-tabular">#{{ $elapsedDays }}</div>
+                    <div class="text-[11px] font-semibold text-[#64748B]">/{{ $totalDays }} Hari</div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Grouped Menu: AKUN --}}
+        <div>
+            <div class="px-1 pb-2 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">Akun</div>
+            <div class="bg-white rounded-[24px] divide-y divide-[#F1F5F9] overflow-hidden">
+                <a href="{{ route('student.biodata') }}" class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#F8FAFC] transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-[#EAF2FF] text-[#0A74FF] flex items-center justify-center shrink-0">
+                            <x-ui.icon name="users" class="w-4 h-4" />
                         </span>
+                        <span class="text-[13.5px] font-extrabold text-[#121316]">Profil Saya</span>
                     </div>
-                </div>
+                    <span class="text-[#64748B] font-bold">&rsaquo;</span>
+                </a>
+                <a href="{{ route('student.biodata') }}#avatar-picker" class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#F8FAFC] transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-[#EAF2FF] text-[#0A74FF] flex items-center justify-center shrink-0">
+                            <x-ui.icon name="image" class="w-4 h-4" />
+                        </span>
+                        <span class="text-[13.5px] font-extrabold text-[#121316]">Ganti Avatar / Foto Profil</span>
+                    </div>
+                    <span class="text-[#64748B] font-bold">&rsaquo;</span>
+                </a>
+                <a href="{{ route('student.guide') }}" class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#F8FAFC] transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-[#EAF2FF] text-[#0A74FF] flex items-center justify-center shrink-0">
+                            <x-ui.icon name="book" class="w-4 h-4" />
+                        </span>
+                        <span class="text-[13.5px] font-extrabold text-[#121316]">Panduan Aplikasi</span>
+                    </div>
+                    <span class="text-[#64748B] font-bold">&rsaquo;</span>
+                </a>
             </div>
-
-            {{-- Avatar Picker --}}
-            <div class="bg-white rounded-[24px] p-5 space-y-3">
-                <h3 class="text-[14.5px] font-black text-[#121316]">Pilih Karakter Avatar</h3>
-                <div class="grid grid-cols-4 gap-2.5">
-                    @foreach (['female_1', 'female_2', 'female_3', 'female_4', 'male_1', 'male_2', 'male_3', 'male_4'] as $av)
-                        <button type="button" onclick="pickAvatar('/images/avatars/{{ $av }}.svg')"
-                                class="p-1.5 rounded-2xl bg-[#F3F6FB] hover:bg-[#ECFFAD] border-2 border-transparent hover:border-[#121316] transition cursor-pointer">
-                            <img src="/images/avatars/{{ $av }}.svg" alt="{{ $av }}" class="w-full aspect-square rounded-full object-cover">
-                        </button>
-                    @endforeach
-                </div>
-            </div>
-
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="w-full h-[50px] rounded-full bg-[#FFF1F2] hover:bg-[#E11D48] text-[#E11D48] hover:text-white text-xs font-extrabold cursor-pointer transition">
-                    Keluar dari Akun (Logout)
-                </button>
-            </form>
         </div>
 
-        {{-- Kirim Testimoni --}}
-        <div id="testimoni" class="lg:col-span-6 bg-white rounded-[24px] p-5 space-y-4">
-            <div class="flex items-center gap-3">
-                <div class="w-12 h-12 p-1.5 rounded-2xl bg-[#FFFBEB] shrink-0">
-                    <img src="/images/characters/testimonial.svg" alt="Testimoni" class="w-full h-full object-contain">
-                </div>
-                <div>
-                    <h3 class="text-[15.5px] font-black text-[#121316]">Kirim Testimoni PKL</h3>
-                    <p class="text-xs text-[#475569]">Bagikan pengalaman PKL Anda di Griyasoft.</p>
-                </div>
+        {{-- Grouped Menu: PRESENSI & AKTIVITAS --}}
+        <div>
+            <div class="px-1 pb-2 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">Presensi &amp; Aktivitas</div>
+            <div class="bg-white rounded-[24px] divide-y divide-[#F1F5F9] overflow-hidden">
+                <a href="{{ route('student.attendances') }}" class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#F8FAFC] transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-[#EAF2FF] text-[#0A74FF] flex items-center justify-center shrink-0">
+                            <x-ui.icon name="calendar" class="w-4 h-4" />
+                        </span>
+                        <span class="text-[13.5px] font-extrabold text-[#121316]">Riwayat Presensi</span>
+                    </div>
+                    <span class="text-[#64748B] font-bold">&rsaquo;</span>
+                </a>
+                <a href="{{ route('student.journals') }}" class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#F8FAFC] transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-[#EAF2FF] text-[#0A74FF] flex items-center justify-center shrink-0">
+                            <x-ui.icon name="book" class="w-4 h-4" />
+                        </span>
+                        <span class="text-[13.5px] font-extrabold text-[#121316]">Jurnal &amp; Logbook Harian</span>
+                    </div>
+                    <span class="text-[#64748B] font-bold">&rsaquo;</span>
+                </a>
+                <a href="{{ route('student.payments') }}" class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#F8FAFC] transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-[#EAF2FF] text-[#0A74FF] flex items-center justify-center shrink-0">
+                            <x-ui.icon name="wallet" class="w-4 h-4" />
+                        </span>
+                        <span class="text-[13.5px] font-extrabold text-[#121316]">Tagihan &amp; Kwitansi</span>
+                    </div>
+                    <span class="text-[#64748B] font-bold">&rsaquo;</span>
+                </a>
+                <a href="{{ route('student.testimonials') }}" class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#F8FAFC] transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-[#EAF2FF] text-[#0A74FF] flex items-center justify-center shrink-0">
+                            <x-ui.icon name="star" class="w-4 h-4" />
+                        </span>
+                        <span class="text-[13.5px] font-extrabold text-[#121316]">Kirim Testimoni PKL</span>
+                    </div>
+                    <span class="text-[#64748B] font-bold">&rsaquo;</span>
+                </a>
             </div>
-
-            <form method="POST" action="{{ route('student.testimonials.store') }}" class="space-y-3 text-xs">
-                @csrf
-                <div>
-                    <label class="block text-[11px] font-bold text-[#475569] mb-1">Rating</label>
-                    <select name="rating" class="w-full px-4 py-3 rounded-2xl bg-[#F7F9FD] text-[13px] font-bold">
-                        <option value="5">★★★★★ — Sangat Baik</option>
-                        <option value="4">★★★★ — Baik</option>
-                        <option value="3">★★★ — Cukup</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-[11px] font-bold text-[#475569] mb-1">Kesan & Pesan *</label>
-                    <textarea name="quote" rows="4" required placeholder="Ceritakan pengalaman PKL Anda..."
-                              class="w-full px-4 py-3 rounded-2xl bg-[#F7F9FD] text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0A74FF]"></textarea>
-                </div>
-                <button type="submit" class="w-full h-[50px] rounded-full bg-[#121316] hover:bg-[#23262E] text-[#C8FF3E] text-[13.5px] font-extrabold cursor-pointer transition">
-                    Kirim Testimoni
-                </button>
-            </form>
         </div>
+
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="w-full h-[50px] rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold cursor-pointer transition">
+                Keluar dari Akun (Logout)
+            </button>
+        </form>
     </div>
 </div>
-
-<script>
-    (function () {
-        const saved = localStorage.getItem('griyasoft_student_avatar');
-        if (saved) document.querySelectorAll('[data-student-avatar]').forEach(img => img.src = saved);
-    })();
-    function pickAvatar(path) {
-        localStorage.setItem('griyasoft_student_avatar', path);
-        document.querySelectorAll('[data-student-avatar]').forEach(img => img.src = path);
-    }
-</script>
 @endsection

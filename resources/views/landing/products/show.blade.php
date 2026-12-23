@@ -19,7 +19,7 @@
         ];
     @endphp
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8 space-y-5">
+    <main class="max-w-[1460px] mx-auto px-6 sm:px-10 pt-24 pb-8 space-y-5">
         {{-- Breadcrumb --}}
         <div class="flex items-center gap-2 text-xs font-bold text-[#475569] flex-wrap">
             <a href="{{ route('landing') }}" class="hover:text-[#0A74FF] transition">Beranda</a>
@@ -56,11 +56,8 @@
                          alt="{{ $product->name }}" class="w-full h-full object-cover">
                 </div>
 
-                <div class="p-4 sm:p-5 rounded-[22px] bg-[#EAF2FF] border-l-4 border-[#0A74FF]">
-                    <div class="text-[11px] font-extrabold uppercase text-[#0A74FF] mb-1">Deskripsi Produk</div>
-                    <p class="text-sm sm:text-[15px] text-[#0F172A] leading-relaxed whitespace-pre-line font-medium">
-                        {{ $product->description ?: 'Produk digital unggulan dari ekosistem Griyasoft.' }}
-                    </p>
+                <div class="text-[14.5px] sm:text-[15.5px] text-[#334863] leading-[1.8] whitespace-pre-line">
+                    {{ $product->description ?: 'Produk digital unggulan dari ekosistem Griyasoft.' }}
                 </div>
 
                 <div class="pt-4 border-t border-[#E2E8F2] flex flex-wrap items-center justify-between gap-3">

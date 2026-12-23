@@ -46,18 +46,33 @@ class Attendance extends Model
         return $this->belongsTo(Student::class);
     }
 
+    private static function resolveStorageUrl(?string $path): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        $relative = 'storage/'.ltrim($path, '/');
+
+        if (app()->runningInConsole() || ! request()) {
+            return asset($relative);
+        }
+
+        return rtrim(request()->getSchemeAndHttpHost(), '/').'/'.$relative;
+    }
+
     public function getCheckInPhotoUrlAttribute(): ?string
     {
-        return $this->check_in_photo ? asset('storage/'.$this->check_in_photo) : null;
+        return self::resolveStorageUrl($this->check_in_photo);
     }
 
     public function getCheckOutPhotoUrlAttribute(): ?string
     {
-        return $this->check_out_photo ? asset('storage/'.$this->check_out_photo) : null;
+        return self::resolveStorageUrl($this->check_out_photo);
     }
 
     public function getAttachmentUrlAttribute(): ?string
     {
-        return $this->attachment ? asset('storage/'.$this->attachment) : null;
+        return self::resolveStorageUrl($this->attachment);
     }
 }

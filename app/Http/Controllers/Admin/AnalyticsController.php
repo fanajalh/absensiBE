@@ -95,7 +95,7 @@ class AnalyticsController extends Controller
                 'late' => $late,
                 'excused' => $excused,
                 'total' => $total,
-                'is_weekend' => $day->isWeekend(),
+                'is_weekend' => in_array($day->dayOfWeekIso, [1, 2], true),
                 'is_today' => $day->isToday(),
             ];
         }

@@ -1,12 +1,11 @@
-@extends('layouts.admin')
+﻿@extends('layouts.admin')
 
 @section('title', 'Pesan Masuk')
 
 @section('content')
     <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-wrap items-center justify-between gap-4">
         <div>
-            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Konten Website</span>
-            <h1 class="text-2xl font-black tracking-tight mt-1">Pesan Masuk</h1>
+            <h1 class="text-2xl font-black tracking-tight">Pesan Masuk</h1>
             <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Daftar pesan dan pertanyaan dari pengunjung website</p>
         </div>
         <span class="px-4 py-2 rounded-full bg-[#C8FF3E] text-[#121316] text-xs font-extrabold gs-tabular">{{ $messages->count() }} Pesan</span>
@@ -46,7 +45,7 @@
                                 @endif
                                 <form method="POST" action="{{ route('admin.messages.destroy', $msg) }}" onsubmit="return confirm('Hapus pesan ini?')">
                                     @csrf @method('DELETE')
-                                    <button class="px-3 py-1 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold">Hapus</button>
+                                    <button class="px-3 py-1 rounded-full bg-[#E11D48] text-white hover:bg-[#BE123C] text-xs font-bold">Hapus</button>
                                 </form>
                             </div>
                         </td>

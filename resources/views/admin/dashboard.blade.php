@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+﻿@extends('layouts.admin')
 
 @section('title', 'Dashboard')
 @section('page_title', 'Dashboard')
@@ -8,18 +8,19 @@
     <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-                <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Panel Admin</span>
-                <h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-1">Dashboard</h1>
+                <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Dashboard</h1>
                 <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">
                     Pantau kehadiran siswa PKL, approval pendaftaran, dan performa mentoring dalam satu panel.
                 </p>
             </div>
             <div class="flex items-center gap-2">
-                <a href="{{ route('admin.students.index') }}" class="px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
-                    + Tambah Siswa
+                <a href="{{ route('admin.students.create') }}" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
+                    <x-ui.icon name="plus" class="w-3.5 h-3.5" strokeWidth="2.4" />
+                    <span>Tambah Siswa</span>
                 </a>
-                <a href="{{ route('admin.students.recap.export') }}" class="px-5 py-2.5 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-xs font-extrabold transition">
-                    Export Data
+                <a href="{{ route('admin.students.recap.export') }}" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-xs font-extrabold transition">
+                    <x-ui.icon name="download" class="w-3.5 h-3.5 text-[#C8FF3E]" />
+                    <span>Export Data</span>
                 </a>
             </div>
         </div>
@@ -27,14 +28,14 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <a href="{{ route('admin.students.index') }}" class="group rounded-[22px] bg-[#C8FF3E] p-4 text-[#121316] flex flex-col justify-between min-h-[132px] transition hover:-translate-y-0.5">
                 <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-extrabold uppercase opacity-75">Total Siswa PKL</span>
+                    <span class="text-[11px] font-extrabold uppercase text-[#121316]">Total Siswa PKL</span>
                     <span class="w-7 h-7 rounded-full bg-[#121316] text-[#C8FF3E] flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
+                        <x-ui.icon name="arrow-up-right" class="w-3.5 h-3.5" strokeWidth="2.5" />
                     </span>
                 </div>
                 <div class="mt-2">
                     <div class="text-3xl font-black gs-tabular">{{ $stats['total_students'] }}</div>
-                    <div class="text-[11px] font-bold opacity-80 mt-1">{{ $stats['approved_students'] }} berstatus aktif</div>
+                    <div class="text-[11px] font-bold text-[#365314] mt-1">{{ $stats['approved_students'] }} berstatus aktif</div>
                 </div>
             </a>
 
@@ -55,10 +56,10 @@
             </a>
 
             <a href="{{ route('admin.students.index', ['tab' => 'pending']) }}" class="group rounded-[22px] bg-[#121316] p-4 text-white flex flex-col justify-between min-h-[132px] transition hover:-translate-y-0.5">
-                <span class="text-[11px] font-extrabold uppercase text-white/60">Menunggu Approval</span>
+                <span class="text-[11px] font-extrabold uppercase text-[#CBD5E1]">Menunggu Approval</span>
                 <div class="mt-2">
                     <div class="text-3xl font-black text-[#C8FF3E] gs-tabular">{{ $stats['pending_approval'] }}</div>
-                    <div class="text-[11px] font-semibold text-white/75 mt-1">Perlu verifikasi admin</div>
+                    <div class="text-[11px] font-semibold text-[#CBD5E1] mt-1">Perlu verifikasi admin</div>
                 </div>
             </a>
         </div>
@@ -66,11 +67,14 @@
 
     {{-- ROW 2: Attendance Analytics (5) + Jam Kerja & GPS Reminder (3) + Sekolah Partner List (4) --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {{-- 7-Day Pill Bar Chart (Donezo Project Analytics 1:1) --}}
-        <div class="lg:col-span-5 bg-white rounded-[24px] p-6 border border-slate-200/70 flex flex-col justify-between">
+        {{-- 7-Day Pill Bar Chart --}}
+        <div class="lg:col-span-5 bg-white rounded-[24px] p-6 border border-[#E2E8F0] flex flex-col justify-between">
             <div class="flex items-center justify-between mb-6">
-                <h2 class="text-base font-bold text-ink-950">Attendance Analytics</h2>
-                <span class="text-[11px] font-semibold text-ink-500">7 Hari Terakhir</span>
+                <div class="flex items-center gap-2">
+                    <x-ui.icon name="calendar" class="w-4 h-4 text-[#0A74FF]" />
+                    <h2 class="text-base font-bold text-[#121316]">Attendance Analytics</h2>
+                </div>
+                <x-ui.badge tone="slate">7 Hari Terakhir</x-ui.badge>
             </div>
 
             <div class="grid grid-cols-7 gap-2.5 items-end h-44 pt-6">
@@ -95,35 +99,64 @@
             </div>
         </div>
 
-        {{-- Jam Kerja & GPS Card (Donezo Reminders 1:1) --}}
-        <div class="lg:col-span-3 bg-white rounded-[24px] p-6 border border-slate-200/70 flex flex-col justify-between">
-            <div>
-                <h2 class="text-base font-bold text-ink-950">Jam Kerja & GPS</h2>
-                <div class="mt-4">
-                    <div class="text-lg font-extrabold text-brand-700 leading-snug gs-display">
-                        {{ $schedule->name }}
+        {{-- Jam Kerja & GPS Card --}}
+        <div class="lg:col-span-3 bg-white rounded-[24px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
+            <div class="space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-8 h-8 rounded-xl bg-[#0A74FF] text-white flex items-center justify-center shrink-0">
+                            <x-ui.icon name="clock" class="w-4 h-4" />
+                        </span>
+                        <h2 class="text-sm font-bold text-[#121316] truncate">Jam Kerja &amp; GPS</h2>
                     </div>
-                    <p class="mt-1.5 text-xs text-ink-500">
-                        Jam Masuk: <strong class="text-ink-950">{{ substr((string)$schedule->check_in_start, 0, 5) }} – {{ substr((string)$schedule->late_after, 0, 5) }}</strong>
-                    </p>
-                    <p class="mt-0.5 text-xs text-ink-500">
-                        Radius Geofence: <strong class="text-ink-950">{{ $schedule->radius_meters }} meter</strong>
-                    </p>
+                    <x-ui.badge :tone="($schedule->gps_required ?? true) ? 'lime' : 'brand'" class="!text-[10px] !px-2.5 !py-0.5 whitespace-nowrap shrink-0">
+                        {{ ($schedule->gps_required ?? true) ? 'GPS Aktif' : 'Mode WFH' }}
+                    </x-ui.badge>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-xl bg-[#0A74FF] text-[#C8FF3E] flex items-center justify-center shrink-0">
+                        <x-ui.icon name="map-pin" class="w-4 h-4" />
+                    </span>
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-[#121316] truncate">{{ $schedule->name }}</div>
+                        <div class="text-[11px] text-[#475569] truncate">{{ $schedule->office_address ?: 'Lokasi Kantor' }}</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Jam Masuk</div>
+                        <div class="mt-0.5 text-xs font-black text-[#121316] gs-tabular">
+                            {{ substr((string)$schedule->check_in_start, 0, 5) }} – {{ substr((string)$schedule->late_after, 0, 5) }}
+                        </div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Radius</div>
+                        <div class="mt-0.5 text-xs font-black text-[#0A74FF] gs-tabular">
+                            {{ ($schedule->gps_required ?? true) ? $schedule->radius_meters . ' m' : 'Bebas' }}
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="mt-6">
-                <x-ui.button :href="route('admin.work-schedules.index')" variant="primary" size="md" class="w-full">
-                    Atur Lokasi GPS
-                </x-ui.button>
-            </div>
+
+            <a href="{{ route('admin.work-schedules.index') }}"
+               class="w-full py-2.5 px-4 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-[#C8FF3E] hover:text-white text-xs font-extrabold flex items-center justify-center gap-2 transition">
+                <span>Atur Lokasi GPS</span>
+                <x-ui.icon name="arrow-right" class="w-3.5 h-3.5" strokeWidth="2.4" />
+            </a>
         </div>
 
-        {{-- Sekolah Partner List (Donezo Project List 1:1) --}}
-        <div class="lg:col-span-4 bg-white rounded-[24px] p-6 border border-slate-200/70">
+        {{-- Sekolah Partner List --}}
+        <div class="lg:col-span-4 bg-white rounded-[24px] p-6 border border-[#E2E8F0]">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-base font-bold text-ink-950">Sekolah Partner</h2>
-                <a href="{{ route('admin.schools.index') }}" class="px-3 py-1 rounded-full border border-slate-200 hover:border-brand-500 text-xs font-semibold text-ink-700 transition">
-                    + Kelola
+                <div class="flex items-center gap-2">
+                    <x-ui.icon name="school" class="w-4 h-4 text-[#0A74FF]" />
+                    <h2 class="text-base font-bold text-[#121316]">Sekolah Partner</h2>
+                </div>
+                <a href="{{ route('admin.schools.index') }}" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[#CBD5E1] hover:border-[#0A74FF] text-xs font-semibold text-[#121316] transition">
+                    <x-ui.icon name="plus" class="w-3 h-3" />
+                    <span>Kelola</span>
                 </a>
             </div>
             <div class="space-y-3">
@@ -151,23 +184,26 @@
     </div>
 
     {{-- ROW 3: Siswa PKL Terbaru --}}
-    <div class="bg-white rounded-[24px] p-6 border border-slate-200/70">
+    <div class="bg-white rounded-[24px] p-6 border border-[#E2E8F0]">
         <div class="flex items-center justify-between mb-4">
-            <h2 class="text-base font-bold text-ink-950">Siswa PKL Terbaru</h2>
-            <a href="{{ route('admin.students.index') }}" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-slate-200 hover:border-brand-500 text-xs font-semibold text-ink-700 transition">
-                <x-ui.icon name="plus" class="w-3 h-3" />
+            <div class="flex items-center gap-2">
+                <x-ui.icon name="users" class="w-4 h-4 text-[#0A74FF]" />
+                <h2 class="text-base font-bold text-[#121316]">Siswa PKL Terbaru</h2>
+            </div>
+            <a href="{{ route('admin.students.index') }}" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[#CBD5E1] hover:border-[#0A74FF] text-xs font-semibold text-[#121316] transition">
+                <x-ui.icon name="arrow-right" class="w-3 h-3" />
                 <span>Lihat Semua</span>
             </a>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             @forelse ($recentStudents as $st)
                 @php
                     $todayAtt = $st->todayAttendance;
                     $pillTone = $todayAtt?->check_in_at ? 'success' : ($st->status === 'APPROVED' ? 'brand' : 'warning');
                     $pillLabel = $todayAtt?->check_in_at ? 'Hadir '.$todayAtt->check_in_at->format('H:i') : $st->status;
                 @endphp
-                <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#F8F9FC] border border-slate-200/60">
+                <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-9 h-9 rounded-full bg-brand-50 text-brand-700 font-bold text-xs flex items-center justify-center shrink-0">
                             {{ strtoupper(substr($st->user?->name ?? 'S', 0, 1)) }}
@@ -182,7 +218,7 @@
                     </x-ui.badge>
                 </div>
             @empty
-                <div class="md:col-span-2">
+                <div class="md:col-span-2 lg:col-span-3">
                     <x-ui.empty-state character="register_profile" title="Belum ada siswa terdaftar" subtitle="Data siswa PKL yang baru mendaftar akan tampil di sini." size="w-24 h-24" />
                 </div>
             @endforelse

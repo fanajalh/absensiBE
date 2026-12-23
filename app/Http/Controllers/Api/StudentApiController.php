@@ -374,7 +374,7 @@ class StudentApiController extends Controller
 
     public function uploadPaymentProof(Request $request, StudentPayment $payment): JsonResponse
     {
-        $student = $this->resolveStudent($request);
+        $student = $this->resolveStudent($request, allowCompleted: true);
         if ($student instanceof JsonResponse) {
             return $student;
         }
@@ -416,7 +416,7 @@ class StudentApiController extends Controller
 
     public function payAllPayments(Request $request): JsonResponse
     {
-        $student = $this->resolveStudent($request);
+        $student = $this->resolveStudent($request, allowCompleted: true);
         if ($student instanceof JsonResponse) {
             return $student;
         }
@@ -528,5 +528,40 @@ class StudentApiController extends Controller
             ->update(['read_at' => now()]);
 
         return response()->json(['message' => 'Semua notifikasi ditandai sudah dibaca.']);
+    }
+
+    public function updateAvatar(Request $request): JsonResponse
+    {
+        $presets = ['male_1', 'male_2', 'male_3', 'male_4', 'female_1', 'female_2', 'female_3', 'female_4'];
+
+        $validated = $request->validate([
+            'preset' => ['nullable', 'string', 'in:'.implode(',', $presets)],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+        ]);
+
+        $user = $request->user();
+
+        if (! $request->hasFile('photo') && empty($validated['preset'])) {
+            return response()->json(['message' => 'Pilih avatar preset atau unggah foto profil.'], 422);
+        }
+
+        if ($user->avatar && ! in_array($user->avatar, $presets, true)) {
+            Storage::disk('public')->delete($user->avatar);
+        }
+
+        if ($request->hasFile('photo')) {
+            $path = $request->file('photo')->store('avatars/'.now()->format('Y-m'), 'public');
+            $user->update(['avatar' => $path]);
+        } else {
+            $user->update(['avatar' => $validated['preset']]);
+        }
+
+        $user->refresh();
+
+        return response()->json([
+            'message' => 'Foto profil berhasil diperbarui.',
+            'avatar' => $user->avatar,
+            'avatar_url' => $user->avatar_url,
+        ]);
     }
 }

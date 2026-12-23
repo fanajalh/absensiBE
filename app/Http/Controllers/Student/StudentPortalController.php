@@ -85,8 +85,6 @@ class StudentPortalController extends Controller
             ->whereIn('status', ['BELUM', 'PENDING'])
             ->count();
 
-        $projectsCount = Project::query()->where('student_id', $student->id)->count();
-
         $recentAttendances = Attendance::query()
             ->where('student_id', $student->id)
             ->latest('date')
@@ -100,7 +98,6 @@ class StudentPortalController extends Controller
             'journalsCount',
             'hasTodayJournal',
             'unpaidCount',
-            'projectsCount',
             'recentAttendances',
         ));
     }
@@ -131,8 +128,8 @@ class StudentPortalController extends Controller
         }
 
         $validated = $request->validate([
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'photo' => ['nullable', 'image', 'max:5120'],
             'photo_data' => ['nullable', 'string'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -152,22 +149,34 @@ class StudentPortalController extends Controller
         }
 
         $schedule = WorkSchedule::active();
+        $gpsRequired = (bool) ($schedule->gps_required ?? true);
         $now = now();
-
-        if ($coordError = $schedule->coordinateError((float) $validated['latitude'], (float) $validated['longitude'])) {
-            return back()->withErrors(['gps' => $coordError]);
-        }
 
         if ($windowError = $schedule->checkInWindowError($now)) {
             return back()->withErrors(['time' => $windowError]);
         }
 
-        $distance = $schedule->distanceMeters((float) $validated['latitude'], (float) $validated['longitude']);
+        $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : 0.0;
+        $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : 0.0;
+        $distance = 0;
 
-        if ($distance > $schedule->radius_meters) {
-            return back()->withErrors([
-                'gps' => "Anda berada di luar radius kantor ({$distance}m dari batas {$schedule->radius_meters}m).",
-            ]);
+        if ($gpsRequired) {
+            if (! isset($validated['latitude'], $validated['longitude'])) {
+                return back()->withErrors(['gps' => 'Koordinat GPS wajib aktif untuk absen masuk.']);
+            }
+            if ($coordError = $schedule->coordinateError($lat, $lng)) {
+                return back()->withErrors(['gps' => $coordError]);
+            }
+
+            $distance = $schedule->distanceMeters($lat, $lng);
+
+            if ($distance > $schedule->radius_meters) {
+                return back()->withErrors([
+                    'gps' => "Anda berada di luar radius kantor ({$distance}m dari batas {$schedule->radius_meters}m).",
+                ]);
+            }
+        } elseif (isset($validated['latitude'], $validated['longitude']) && (abs($lat) >= 0.0001 || abs($lng) >= 0.0001)) {
+            $distance = $schedule->distanceMeters($lat, $lng);
         }
 
         $photoPath = $this->storeBase64OrFilePhoto($request, 'attendances/'.$now->format('Y-m'));
@@ -190,8 +199,8 @@ class StudentPortalController extends Controller
             ['student_id' => $student->id, 'date' => today()->toDateString()],
             [
                 'check_in_at' => $now,
-                'check_in_lat' => $validated['latitude'],
-                'check_in_lng' => $validated['longitude'],
+                'check_in_lat' => $lat,
+                'check_in_lng' => $lng,
                 'check_in_distance' => $distance,
                 'check_in_photo' => $photoPath,
                 'status' => $status,
@@ -212,8 +221,8 @@ class StudentPortalController extends Controller
         }
 
         $validated = $request->validate([
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'photo' => ['nullable', 'image', 'max:5120'],
             'photo_data' => ['nullable', 'string'],
         ]);
@@ -232,22 +241,34 @@ class StudentPortalController extends Controller
         }
 
         $schedule = WorkSchedule::active();
+        $gpsRequired = (bool) ($schedule->gps_required ?? true);
         $now = now();
-
-        if ($coordError = $schedule->coordinateError((float) $validated['latitude'], (float) $validated['longitude'])) {
-            return back()->withErrors(['gps' => $coordError]);
-        }
 
         if ($windowError = $schedule->checkOutWindowError($now)) {
             return back()->withErrors(['time' => $windowError]);
         }
 
-        $distance = $schedule->distanceMeters((float) $validated['latitude'], (float) $validated['longitude']);
+        $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : 0.0;
+        $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : 0.0;
+        $distance = 0;
 
-        if ($distance > $schedule->radius_meters) {
-            return back()->withErrors([
-                'gps' => "Anda berada di luar radius kantor ({$distance}m dari batas {$schedule->radius_meters}m).",
-            ]);
+        if ($gpsRequired) {
+            if (! isset($validated['latitude'], $validated['longitude'])) {
+                return back()->withErrors(['gps' => 'Koordinat GPS wajib aktif untuk absen pulang.']);
+            }
+            if ($coordError = $schedule->coordinateError($lat, $lng)) {
+                return back()->withErrors(['gps' => $coordError]);
+            }
+
+            $distance = $schedule->distanceMeters($lat, $lng);
+
+            if ($distance > $schedule->radius_meters) {
+                return back()->withErrors([
+                    'gps' => "Anda berada di luar radius kantor ({$distance}m dari batas {$schedule->radius_meters}m).",
+                ]);
+            }
+        } elseif (isset($validated['latitude'], $validated['longitude']) && (abs($lat) >= 0.0001 || abs($lng) >= 0.0001)) {
+            $distance = $schedule->distanceMeters($lat, $lng);
         }
 
         $photoPath = $this->storeBase64OrFilePhoto($request, 'attendances/'.$now->format('Y-m'));
@@ -257,8 +278,8 @@ class StudentPortalController extends Controller
 
         $attendance->update([
             'check_out_at' => $now,
-            'check_out_lat' => $validated['latitude'],
-            'check_out_lng' => $validated['longitude'],
+            'check_out_lat' => $lat,
+            'check_out_lng' => $lng,
             'check_out_distance' => $distance,
             'check_out_photo' => $photoPath,
         ]);
@@ -397,10 +418,6 @@ class StudentPortalController extends Controller
             abort(403, 'Anda tidak memiliki akses ke kwitansi ini.');
         }
 
-        if ($payment->status !== 'LUNAS') {
-            abort(403, 'Kwitansi hanya tersedia untuk tagihan yang sudah LUNAS.');
-        }
-
         $payment->load(['student.user', 'student.school', 'student.major']);
 
         return view('receipts.payment', compact('payment'));
@@ -451,11 +468,46 @@ class StudentPortalController extends Controller
         return back()->with('success', 'Proyek PKL berhasil diunggah.');
     }
 
+    public function leaveIndex(): View
+    {
+        $student = $this->resolveStudent();
+        $leaves = Attendance::query()
+            ->where('student_id', $student->id)
+            ->whereIn('status', ['IZIN', 'SAKIT'])
+            ->latest('date')
+            ->latest('id')
+            ->get();
+
+        return view('student.leave', compact('student', 'leaves'));
+    }
+
     public function profile(): View
     {
         $student = $this->resolveStudent();
 
         return view('student.profile', compact('student'));
+    }
+
+    public function biodata(): View
+    {
+        $student = $this->resolveStudent();
+        $schedule = WorkSchedule::active();
+
+        return view('student.biodata', compact('student', 'schedule'));
+    }
+
+    public function guide(): View
+    {
+        $student = $this->resolveStudent();
+
+        return view('student.guide', compact('student'));
+    }
+
+    public function testimonials(): View
+    {
+        $student = $this->resolveStudent();
+
+        return view('student.testimonials', compact('student'));
     }
 
     public function storeTestimonial(Request $request): RedirectResponse

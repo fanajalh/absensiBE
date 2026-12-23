@@ -4,7 +4,8 @@
 
 @section('content')
 @php
-    $isPending = $student->status !== 'APPROVED';
+    $isPending = ! in_array($student->status, ['APPROVED', 'COMPLETED'], true);
+    $isAlumni = $student->status === 'COMPLETED';
     $hasIn = (bool) $today?->check_in_at;
     $hasOut = (bool) $today?->check_out_at;
     $isDone = $hasIn && $hasOut;
@@ -15,7 +16,7 @@
 
     $gender = strtoupper((string) ($student->gender ?? ''));
     $isFemale = str_contains($gender, 'PEREMPUAN');
-    $defaultAvatar = $isFemale ? '/images/avatars/female_1.svg' : '/images/avatars/male_1.svg';
+    $defaultAvatar = $student->user?->avatar_url ?? ($isFemale ? '/avatars/female_1.svg' : '/avatars/male_1.svg');
 
     $dayNames = [1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'];
     $monthNames = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
@@ -47,7 +48,7 @@
                 </div>
                 <h1 class="mt-4 text-xl font-black tracking-tight">Menunggu Approval Admin</h1>
                 <p class="mt-1 text-xs text-[#EAF2FF] max-w-sm">
-                    Akun pendaftaran PKL Anda sedang ditinjau oleh Admin Griyasoft. Presensi, Jurnal, dan Proyek akan aktif otomatis setelah disetujui.
+                    Akun pendaftaran PKL Anda sedang ditinjau oleh Admin Griyasoft. Presensi dan Jurnal akan aktif otomatis setelah disetujui.
                 </p>
             </div>
         </div>
@@ -125,9 +126,12 @@
             {{-- 7-Day Vertical Pill Calendar Strip --}}
             <div class="mt-3 grid grid-cols-7 gap-1.5">
                 @foreach ($stripDays as $d)
-                    @php $isTodayCell = $d->isToday(); @endphp
-                    <div class="py-[7px] rounded-full flex flex-col items-center justify-center {{ $isTodayCell ? 'bg-[#C8FF3E] text-[#121316]' : 'bg-[#2183FF] text-white' }}">
-                        <span class="text-[10px] font-bold">{{ $dayNames[$d->dayOfWeekIso] }}</span>
+                    @php
+                        $isTodayCell = $d->isToday();
+                        $isOffDay = in_array($d->dayOfWeekIso, [1, 2], true); // Libur Griyasoft: Senin & Selasa
+                    @endphp
+                    <div class="py-[7px] rounded-full flex flex-col items-center justify-center {{ $isTodayCell ? 'bg-[#C8FF3E] text-[#121316]' : ($isOffDay ? 'bg-[#121316] text-white' : 'bg-[#2183FF] text-white') }}">
+                        <span class="text-[10px] font-bold {{ ! $isTodayCell && $isOffDay ? 'text-[#FB7185]' : '' }}">{{ $dayNames[$d->dayOfWeekIso] }}</span>
                         <span class="mt-1 w-[26px] h-[26px] rounded-full flex items-center justify-center text-[12.5px] font-extrabold gs-tabular {{ $isTodayCell ? 'bg-[#ECFFAD] text-[#121316]' : '' }}">
                             {{ $d->day }}
                         </span>
@@ -148,8 +152,7 @@
                     $quickPills = [
                         ['route' => 'student.attendances', 'label' => 'Riwayat', 'icon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
                         ['route' => 'student.journals', 'label' => 'Jurnal', 'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
-                        ['route' => 'student.camera', 'hash' => '#izin', 'label' => 'Izin', 'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
-                        ['route' => 'student.projects', 'label' => 'Proyek', 'icon' => 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z'],
+                        ['route' => 'student.leave.index', 'label' => 'Izin', 'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
                         ['route' => 'student.payments', 'label' => 'Tagihan', 'icon' => 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z'],
                         ['route' => 'student.profile', 'hash' => '#testimoni', 'label' => 'Testimoni', 'icon' => 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z'],
                         ['route' => 'student.profile', 'label' => 'Profil', 'icon' => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'],
@@ -281,16 +284,27 @@
 
                 {{-- Bottom Jet-Black Full-Width Pill CTA Button --}}
                 <div class="mt-3">
-                    @if ($isDone || $isLeave)
-                        <div class="h-[52px] w-full rounded-full bg-[#121316]/80 text-white text-[14px] font-bold flex items-center justify-center gap-2">
+                    @if ($isAlumni)
+                        <div class="mb-2.5 p-3 rounded-2xl bg-[#121316] text-white text-xs font-semibold flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-full bg-[#C8FF3E] text-[#121316] text-[10px] font-black shrink-0">ALUMNI</span>
+                            <span>Kamu sudah berstatus Alumni PKL. Akses absen ditutup, namun Riwayat, Jurnal, Tagihan &amp; Testimoni tetap bisa dibuka.</span>
+                        </div>
+                        <div class="h-[52px] w-full rounded-full bg-[#23262E] text-[#94A3B8] text-[14px] font-bold flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            <span>Status Alumni · Absen Ditutup</span>
+                        </div>
+                    @elseif ($isDone || $isLeave)
+                        <div class="h-[52px] w-full rounded-full bg-[#23262E] text-white text-[14px] font-bold flex items-center justify-center gap-2">
                             <svg class="w-5 h-5 text-[#C8FF3E]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                             <span>{{ $isLeave ? 'Status Hari Ini: '.$today->status : 'Presensi Hari Ini Selesai' }}</span>
                         </div>
                     @else
                         <a href="{{ route('student.camera') }}"
-                           class="h-[52px] w-full rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-[14px] font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition">
-                            <svg class="w-5 h-5 text-[#C8FF3E]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+                           class="h-[54px] w-full pl-5 pr-2 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-[14px] font-extrabold flex items-center justify-between active:scale-[0.98] transition">
                             <span>{{ $hasIn ? 'Absen Pulang Sekarang' : 'Absen Masuk Sekarang' }}</span>
+                            <span class="w-[40px] h-[40px] rounded-full bg-[#C8FF3E] text-[#121316] flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+                            </span>
                         </a>
                     @endif
                 </div>

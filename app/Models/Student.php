@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use App\Support\SecurityHelper;
 
 class Student extends Model
 {
@@ -60,6 +61,11 @@ class Student extends Model
         return $this->hasMany(Attendance::class);
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(StudentPayment::class);
+    }
+
     public function todayAttendance(): HasOne
     {
         return $this->hasOne(Attendance::class)->whereDate('date', today());
@@ -74,5 +80,41 @@ class Student extends Model
         $months = max(1, (int) round($this->start_date->diffInDays($this->end_date) / 30));
 
         return "{$months} Bulan";
+    }
+
+    /**
+     * Automatically move APPROVED students whose end_date has passed into COMPLETED (Alumni).
+     */
+    public static function autoGraduateExpired(): int
+    {
+        $expired = static::query()
+            ->where('status', 'APPROVED')
+            ->whereNotNull('end_date')
+            ->whereDate('end_date', '<', today())
+            ->get(['id', 'user_id', 'end_date']);
+
+        if ($expired->isEmpty()) {
+            return 0;
+        }
+
+        $ids = $expired->pluck('id')->all();
+        $updated = static::query()->whereIn('id', $ids)->update([
+            'status' => 'COMPLETED',
+            'updated_at' => now(),
+        ]);
+
+        foreach ($expired as $student) {
+            UserNotification::notifyUser(
+                $student->user_id,
+                'student_graduated',
+                'Selamat! Status PKL Selesai',
+                'Masa PKL kamu telah berakhir dan status akun otomatis dipindahkan ke Alumni.',
+                ['student_id' => $student->id]
+            );
+        }
+
+        SecurityHelper::forgetAdminCounts();
+
+        return $updated;
     }
 }

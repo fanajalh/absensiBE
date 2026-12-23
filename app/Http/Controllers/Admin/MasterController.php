@@ -25,6 +25,11 @@ class MasterController extends Controller
         return view('admin.master.mentors', compact('mentors'));
     }
 
+    public function createMentor(): View
+    {
+        return view('admin.master.mentors-create');
+    }
+
     public function storeMentor(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -64,7 +69,48 @@ class MasterController extends Controller
             ? "Mentor berhasil ditambahkan. Password sementara (catat sekarang): {$generatedPassword}"
             : 'Mentor & akun login mentor berhasil ditambahkan.';
 
-        return back()->with('success', $msg);
+        return redirect()->route('admin.mentors.index')->with('success', $msg);
+    }
+
+    public function editMentor(Mentor $mentor): View
+    {
+        return view('admin.master.mentors-edit', compact('mentor'));
+    }
+
+    public function updateMentor(Request $request, Mentor $mentor): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'unique:mentors,email,'.$mentor->id.',id', 'unique:users,email,'.$mentor->user_id],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'division' => ['nullable', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        DB::transaction(function () use ($validated, $email, $mentor) {
+            $mentor->update([
+                'name' => trim($validated['name']),
+                'email' => $email,
+                'phone' => $validated['phone'] ?? null,
+                'division' => $validated['division'] ?? null,
+            ]);
+            if ($mentor->user) {
+                $userPayload = [
+                    'name' => trim($validated['name']),
+                    'email' => $email,
+                    'phone' => $validated['phone'] ?? null,
+                ];
+                if (! empty($validated['password'])) {
+                    $userPayload['password'] = Hash::make($validated['password']);
+                }
+                $mentor->user->update($userPayload);
+            }
+        });
+
+        SecurityHelper::forgetLandingHome();
+
+        return redirect()->route('admin.mentors.index')->with('success', 'Data mentor berhasil diperbarui.');
     }
 
     public function destroyMentor(Mentor $mentor): RedirectResponse
@@ -89,6 +135,11 @@ class MasterController extends Controller
         return view('admin.master.schools', compact('schools'));
     }
 
+    public function createSchool(): View
+    {
+        return view('admin.master.schools-create');
+    }
+
     public function storeSchool(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -102,7 +153,28 @@ class MasterController extends Controller
         SecurityHelper::forgetRegisterOptions();
         SecurityHelper::forgetLandingHome();
 
-        return back()->with('success', 'Sekolah partner berhasil ditambahkan.');
+        return redirect()->route('admin.schools.index')->with('success', 'Sekolah partner berhasil ditambahkan.');
+    }
+
+    public function editSchool(School $school): View
+    {
+        return view('admin.master.schools-edit', compact('school'));
+    }
+
+    public function updateSchool(Request $request, School $school): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'contact_person' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $school->update($validated);
+        SecurityHelper::forgetRegisterOptions();
+        SecurityHelper::forgetLandingHome();
+
+        return redirect()->route('admin.schools.index')->with('success', 'Data sekolah berhasil diperbarui.');
     }
 
     public function destroySchool(School $school): RedirectResponse
@@ -121,6 +193,11 @@ class MasterController extends Controller
         return view('admin.master.majors', compact('majors'));
     }
 
+    public function createMajor(): View
+    {
+        return view('admin.master.majors-create');
+    }
+
     public function storeMajor(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -131,7 +208,25 @@ class MasterController extends Controller
         Major::query()->create($validated);
         SecurityHelper::forgetRegisterOptions();
 
-        return back()->with('success', 'Program keahlian berhasil ditambahkan.');
+        return redirect()->route('admin.majors.index')->with('success', 'Program keahlian berhasil ditambahkan.');
+    }
+
+    public function editMajor(Major $major): View
+    {
+        return view('admin.master.majors-edit', compact('major'));
+    }
+
+    public function updateMajor(Request $request, Major $major): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'code' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $major->update($validated);
+        SecurityHelper::forgetRegisterOptions();
+
+        return redirect()->route('admin.majors.index')->with('success', 'Program keahlian berhasil diperbarui.');
     }
 
     public function destroyMajor(Major $major): RedirectResponse
@@ -157,11 +252,14 @@ class MasterController extends Controller
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'radius_meters' => ['required', 'integer', 'min:10', 'max:5000'],
+            'gps_required' => ['nullable', 'boolean'],
             'check_in_start' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'check_in_end' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'late_after' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'check_out_start' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
         ]);
+
+        $validated['gps_required'] = $request->boolean('gps_required');
 
         $schedule = WorkSchedule::query()->where('is_active', true)->first();
         if ($schedule) {
@@ -175,9 +273,17 @@ class MasterController extends Controller
 
     public function users(): View
     {
-        $users = User::query()->latest()->paginate(20);
+        $users = User::query()
+            ->whereIn('role', ['admin', 'mentor'])
+            ->latest()
+            ->paginate(20);
 
         return view('admin.master.users', compact('users'));
+    }
+
+    public function createUser(): View
+    {
+        return view('admin.master.users-create');
     }
 
     public function storeUser(Request $request): RedirectResponse
@@ -186,7 +292,7 @@ class MasterController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6'],
-            'role' => ['required', 'in:admin,mentor,siswa'],
+            'role' => ['required', 'in:admin,mentor'],
             'phone' => ['nullable', 'string', 'max:30'],
         ]);
 
@@ -213,7 +319,36 @@ class MasterController extends Controller
             }
         }
 
-        return back()->with('success', 'User berhasil ditambahkan.');
+        return redirect()->route('admin.users.index')->with('success', 'User berhasil ditambahkan.');
+    }
+
+    public function editUser(User $user): View
+    {
+        return view('admin.master.users-edit', compact('user'));
+    }
+
+    public function updateUser(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'unique:users,email,'.$user->id],
+            'password' => ['nullable', 'string', 'min:6'],
+            'role' => ['required', 'in:admin,mentor'],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $payload = [
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'role' => $validated['role'],
+            'phone' => $validated['phone'] ?? null,
+        ];
+        if (! empty($validated['password'])) {
+            $payload['password'] = Hash::make($validated['password']);
+        }
+        $user->update($payload);
+
+        return redirect()->route('admin.users.index')->with('success', 'Akun operasional berhasil diperbarui.');
     }
 
     public function destroyUser(User $user): RedirectResponse

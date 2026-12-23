@@ -19,7 +19,7 @@
         ];
     @endphp
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8 space-y-6">
+    <main class="max-w-[1460px] mx-auto px-6 sm:px-10 pt-24 pb-8 space-y-6">
         <section class="bg-[#0A74FF] rounded-[30px] p-6 sm:p-8 text-white flex flex-wrap items-end justify-between gap-5">
             <div>
                 <span class="inline-block px-3 py-1 rounded-full bg-[#C8FF3E] text-[#121316] text-[10.5px] font-extrabold uppercase">Explore Our Products</span>

@@ -25,7 +25,7 @@ class AttendanceController extends Controller
 
     public function today(Request $request): JsonResponse
     {
-        $student = $this->resolveApprovedStudent($request);
+        $student = $this->resolveApprovedStudent($request, allowCompleted: true);
         if ($student instanceof JsonResponse) {
             return $student;
         }
@@ -53,34 +53,17 @@ class AttendanceController extends Controller
         }
 
         $validated = $request->validate([
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'gps_accuracy' => ['nullable', 'numeric', 'min:0', 'max:10000'],
             'is_mocked' => ['nullable', 'boolean'],
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:min_width=160,min_height=160', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        if (! empty($validated['is_mocked'])) {
-            return response()->json([
-                'message' => 'Fake GPS / Mock Location terdeteksi. Presensi ditolak.',
-            ], 422);
-        }
-
-        if (isset($validated['gps_accuracy']) && (float) $validated['gps_accuracy'] > 120) {
-            $acc = (int) round((float) $validated['gps_accuracy']);
-
-            return response()->json([
-                'message' => "Akurasi GPS terlalu rendah (±{$acc}m). Pindah ke area terbuka lalu coba lagi.",
-            ], 422);
-        }
-
         $schedule = WorkSchedule::active();
+        $gpsRequired = (bool) ($schedule->gps_required ?? true);
         $now = now();
-
-        if ($coordError = $schedule->coordinateError((float) $validated['latitude'], (float) $validated['longitude'])) {
-            return response()->json(['message' => $coordError], 422);
-        }
 
         if ($windowError = $schedule->checkInWindowError($now)) {
             return response()->json([
@@ -89,14 +72,46 @@ class AttendanceController extends Controller
             ], 422);
         }
 
-        $distance = $schedule->distanceMeters((float) $validated['latitude'], (float) $validated['longitude']);
+        $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : 0.0;
+        $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : 0.0;
+        $distance = 0;
 
-        if ($distance > $schedule->radius_meters) {
-            return response()->json([
-                'message' => "Anda berada di luar radius kantor ({$distance}m dari batas {$schedule->radius_meters}m).",
-                'distance_meters' => $distance,
-                'allowed_radius_meters' => $schedule->radius_meters,
-            ], 422);
+        if ($gpsRequired) {
+            if (! isset($validated['latitude'], $validated['longitude'])) {
+                return response()->json([
+                    'message' => 'Koordinat GPS wajib dikirim saat validasi lokasi aktif.',
+                ], 422);
+            }
+
+            if (! empty($validated['is_mocked'])) {
+                return response()->json([
+                    'message' => 'Fake GPS / Mock Location terdeteksi. Presensi ditolak.',
+                ], 422);
+            }
+
+            if (isset($validated['gps_accuracy']) && (float) $validated['gps_accuracy'] > 120) {
+                $acc = (int) round((float) $validated['gps_accuracy']);
+
+                return response()->json([
+                    'message' => "Akurasi GPS terlalu rendah (±{$acc}m). Pindah ke area terbuka lalu coba lagi.",
+                ], 422);
+            }
+
+            if ($coordError = $schedule->coordinateError($lat, $lng)) {
+                return response()->json(['message' => $coordError], 422);
+            }
+
+            $distance = $schedule->distanceMeters($lat, $lng);
+
+            if ($distance > $schedule->radius_meters) {
+                return response()->json([
+                    'message' => "Anda berada di luar radius kantor ({$distance}m dari batas {$schedule->radius_meters}m).",
+                    'distance_meters' => $distance,
+                    'allowed_radius_meters' => $schedule->radius_meters,
+                ], 422);
+            }
+        } elseif (isset($validated['latitude'], $validated['longitude']) && (abs($lat) >= 0.0001 || abs($lng) >= 0.0001)) {
+            $distance = $schedule->distanceMeters($lat, $lng);
         }
 
         $lock = Cache::lock('attendance_checkin_'.$student->id, 5);
@@ -134,8 +149,8 @@ class AttendanceController extends Controller
                 ],
                 [
                     'check_in_at' => $now,
-                    'check_in_lat' => $validated['latitude'],
-                    'check_in_lng' => $validated['longitude'],
+                    'check_in_lat' => $lat,
+                    'check_in_lng' => $lng,
                     'check_in_distance' => $distance,
                     'check_in_photo' => $photoPath,
                     'status' => $status,
@@ -162,34 +177,17 @@ class AttendanceController extends Controller
         }
 
         $validated = $request->validate([
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'gps_accuracy' => ['nullable', 'numeric', 'min:0', 'max:10000'],
             'is_mocked' => ['nullable', 'boolean'],
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:min_width=160,min_height=160', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        if (! empty($validated['is_mocked'])) {
-            return response()->json([
-                'message' => 'Fake GPS / Mock Location terdeteksi. Presensi ditolak.',
-            ], 422);
-        }
-
-        if (isset($validated['gps_accuracy']) && (float) $validated['gps_accuracy'] > 120) {
-            $acc = (int) round((float) $validated['gps_accuracy']);
-
-            return response()->json([
-                'message' => "Akurasi GPS terlalu rendah (±{$acc}m). Pindah ke area terbuka lalu coba lagi.",
-            ], 422);
-        }
-
         $schedule = WorkSchedule::active();
+        $gpsRequired = (bool) ($schedule->gps_required ?? true);
         $now = now();
-
-        if ($coordError = $schedule->coordinateError((float) $validated['latitude'], (float) $validated['longitude'])) {
-            return response()->json(['message' => $coordError], 422);
-        }
 
         if ($windowError = $schedule->checkOutWindowError($now)) {
             return response()->json([
@@ -198,14 +196,46 @@ class AttendanceController extends Controller
             ], 422);
         }
 
-        $distance = $schedule->distanceMeters((float) $validated['latitude'], (float) $validated['longitude']);
+        $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : 0.0;
+        $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : 0.0;
+        $distance = 0;
 
-        if ($distance > $schedule->radius_meters) {
-            return response()->json([
-                'message' => "Anda berada di luar radius kantor ({$distance}m dari batas {$schedule->radius_meters}m).",
-                'distance_meters' => $distance,
-                'allowed_radius_meters' => $schedule->radius_meters,
-            ], 422);
+        if ($gpsRequired) {
+            if (! isset($validated['latitude'], $validated['longitude'])) {
+                return response()->json([
+                    'message' => 'Koordinat GPS wajib dikirim saat validasi lokasi aktif.',
+                ], 422);
+            }
+
+            if (! empty($validated['is_mocked'])) {
+                return response()->json([
+                    'message' => 'Fake GPS / Mock Location terdeteksi. Presensi ditolak.',
+                ], 422);
+            }
+
+            if (isset($validated['gps_accuracy']) && (float) $validated['gps_accuracy'] > 120) {
+                $acc = (int) round((float) $validated['gps_accuracy']);
+
+                return response()->json([
+                    'message' => "Akurasi GPS terlalu rendah (±{$acc}m). Pindah ke area terbuka lalu coba lagi.",
+                ], 422);
+            }
+
+            if ($coordError = $schedule->coordinateError($lat, $lng)) {
+                return response()->json(['message' => $coordError], 422);
+            }
+
+            $distance = $schedule->distanceMeters($lat, $lng);
+
+            if ($distance > $schedule->radius_meters) {
+                return response()->json([
+                    'message' => "Anda berada di luar radius kantor ({$distance}m dari batas {$schedule->radius_meters}m).",
+                    'distance_meters' => $distance,
+                    'allowed_radius_meters' => $schedule->radius_meters,
+                ], 422);
+            }
+        } elseif (isset($validated['latitude'], $validated['longitude']) && (abs($lat) >= 0.0001 || abs($lng) >= 0.0001)) {
+            $distance = $schedule->distanceMeters($lat, $lng);
         }
 
         $lock = Cache::lock('attendance_checkout_'.$student->id, 5);
@@ -236,8 +266,8 @@ class AttendanceController extends Controller
 
             $attendance->update([
                 'check_out_at' => $now,
-                'check_out_lat' => $validated['latitude'],
-                'check_out_lng' => $validated['longitude'],
+                'check_out_lat' => $lat,
+                'check_out_lng' => $lng,
                 'check_out_distance' => $distance,
                 'check_out_photo' => $photoPath,
                 'notes' => $validated['notes'] ?? $attendance->notes,
@@ -254,7 +284,7 @@ class AttendanceController extends Controller
 
     public function history(Request $request): JsonResponse
     {
-        $student = $this->resolveApprovedStudent($request);
+        $student = $this->resolveApprovedStudent($request, allowCompleted: true);
         if ($student instanceof JsonResponse) {
             return $student;
         }
@@ -457,7 +487,7 @@ class AttendanceController extends Controller
         return response()->json(['message' => 'Pengajuan izin/sakit berhasil dihapus.']);
     }
 
-    private function resolveApprovedStudent(Request $request): Student|JsonResponse
+    private function resolveApprovedStudent(Request $request, bool $allowCompleted = false): Student|JsonResponse
     {
         $student = $request->user()?->student;
 
@@ -467,10 +497,13 @@ class AttendanceController extends Controller
             ], 404);
         }
 
-        if ($student->status !== 'APPROVED') {
-            return response()->json([
-                'message' => 'Status siswa PKL belum APPROVED.',
-            ], 403);
+        $allowed = $allowCompleted ? ['APPROVED', 'COMPLETED'] : ['APPROVED'];
+        if (! in_array($student->status, $allowed, true)) {
+            $msg = $student->status === 'COMPLETED'
+                ? 'Status Anda sudah Alumni. Fitur absensi sudah ditutup.'
+                : 'Status siswa PKL belum APPROVED.';
+
+            return response()->json(['message' => $msg], 403);
         }
 
         return $student;

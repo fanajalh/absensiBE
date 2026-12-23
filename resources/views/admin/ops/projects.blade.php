@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+﻿@extends('layouts.admin')
 
 @section('title', 'Data Proyek')
 
@@ -91,7 +91,7 @@
                             <td class="py-4 px-5 text-right">
                                 <form method="POST" action="{{ route('admin.projects.destroy', $pr) }}" onsubmit="return confirm('Hapus proyek ini?')">
                                     @csrf @method('DELETE')
-                                    <button class="px-3 py-1 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold">Hapus</button>
+                                    <button class="px-3 py-1 rounded-full bg-[#E11D48] text-white hover:bg-[#BE123C] text-xs font-bold">Hapus</button>
                                 </form>
                             </td>
                         </tr>

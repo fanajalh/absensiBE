@@ -16,18 +16,22 @@
     ];
 
     $variants = [
-        'primary' => 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm shadow-brand-600/20',
-        'dark'    => 'bg-ink-950 hover:bg-ink-900 text-white',
-        'outline' => 'bg-white border border-slate-200 hover:border-brand-300 hover:bg-brand-50/60 text-ink-950',
-        'soft'    => 'bg-brand-50 hover:bg-brand-100 text-brand-700',
-        'ghost'   => 'bg-white/10 hover:bg-white/20 text-white border border-white/20 backdrop-blur-sm',
-        'danger'  => 'bg-rose-600 hover:bg-rose-700 text-white',
+        'primary' => 'bg-[#0A74FF] hover:bg-[#005EE0] text-white',
+        'lime'    => 'bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316]',
+        'dark'    => 'bg-[#121316] hover:bg-[#23262E] text-white',
+        'outline' => 'bg-white border border-[#CBD5E1] hover:border-[#0A74FF] hover:bg-[#EAF2FF] text-[#121316]',
+        'soft'    => 'bg-[#EAF2FF] hover:bg-[#DBEAFE] text-[#0A74FF]',
+        'ghost'   => 'bg-[#1E293B] hover:bg-[#334155] text-white border border-[#334155]',
+        'danger'  => 'bg-[#E11D48] hover:bg-[#BE123C] text-white',
     ];
 
     $arrowBg = match($variant) {
-        'primary', 'dark', 'danger' => 'bg-white/15 text-white',
-        'ghost' => 'bg-white text-ink-950',
-        default => 'bg-brand-600 text-white',
+        'primary' => 'bg-[#005EE0] text-[#C8FF3E]',
+        'lime'    => 'bg-[#121316] text-[#C8FF3E]',
+        'dark'    => 'bg-[#23262E] text-[#C8FF3E]',
+        'danger'  => 'bg-[#BE123C] text-white',
+        'ghost'   => 'bg-[#C8FF3E] text-[#121316]',
+        default   => 'bg-[#0A74FF] text-white',
     };
 
     $classes = $base . ' ' . ($sizes[$size] ?? $sizes['md']) . ' ' . ($variants[$variant] ?? $variants['primary']);
@@ -38,9 +42,7 @@
         <span>{{ $slot }}</span>
         @if ($arrow)
             <span class="w-6 h-6 rounded-full inline-flex items-center justify-center {{ $arrowBg }}">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
-                </svg>
+                <x-ui.icon name="arrow-up-right" class="w-3.5 h-3.5" strokeWidth="2.2" />
             </span>
         @endif
     </a>
@@ -49,9 +51,7 @@
         <span>{{ $slot }}</span>
         @if ($arrow)
             <span class="w-6 h-6 rounded-full inline-flex items-center justify-center {{ $arrowBg }}">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
-                </svg>
+                <x-ui.icon name="arrow-up-right" class="w-3.5 h-3.5" strokeWidth="2.2" />
             </span>
         @endif
     </button>

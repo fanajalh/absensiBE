@@ -18,7 +18,7 @@
         ];
     @endphp
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8 space-y-5">
+    <main class="max-w-[1460px] mx-auto px-6 sm:px-10 pt-24 pb-8 space-y-5">
         {{-- Breadcrumb --}}
         <div class="flex items-center gap-2 text-xs font-bold text-[#475569] flex-wrap">
             <a href="{{ route('landing') }}" class="hover:text-[#0A74FF] transition">Beranda</a>

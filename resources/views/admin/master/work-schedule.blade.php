@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+﻿@extends('layouts.admin')
 
 @section('title', 'Jam Kerja & GPS')
 @section('page_title', 'Jam Kerja & Lokasi Kantor GPS')
@@ -39,120 +39,133 @@
 
         {{-- Electric Royal Blue Hero Header --}}
         <section class="bg-[#0A74FF] rounded-[28px] p-5 sm:p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-start gap-3.5">
-                <div class="w-11 h-11 rounded-2xl bg-[#2183FF] text-[#C8FF3E] flex items-center justify-center shrink-0">
-                    <x-ui.icon name="map-pin" class="w-5 h-5" />
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-[#005EE0] text-[#C8FF3E] flex items-center justify-center shrink-0">
+                    <x-ui.icon name="clock" class="w-5 h-5" />
                 </div>
                 <div>
-                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#005EE0] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Pengaturan</span>
-                    <h2 class="text-xl sm:text-2xl font-black tracking-tight leading-tight mt-1">
-                        Konfigurasi Jam Kerja & Geofencing GPS
+                    <h2 class="text-xl sm:text-2xl font-black tracking-tight leading-tight">
+                        Jam Kerja &amp; Lokasi GPS
                     </h2>
                     <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">
-                        Perubahan otomatis dibaca aplikasi mobile melalui
-                        <code class="px-1.5 py-0.5 bg-[#005EE0] rounded-md text-[11px] font-mono text-[#C8FF3E]">/api/v1/attendance/config</code>
+                        Atur jam masuk/pulang, titik koordinat kantor, dan validasi radius GPS untuk absensi siswa
                     </p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-2.5 shrink-0">
-                <button type="submit"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs sm:text-sm font-extrabold transition cursor-pointer">
-                    <x-ui.icon name="check" class="w-4 h-4" strokeWidth="2.4" />
-                    <span>Simpan Pengaturan</span>
-                </button>
-            </div>
+            <button type="submit"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs sm:text-sm font-extrabold transition cursor-pointer shrink-0">
+                <x-ui.icon name="check" class="w-4 h-4" strokeWidth="2.4" />
+                <span>Simpan Pengaturan</span>
+            </button>
         </section>
 
-        {{-- Balanced 2-Column Layout --}}
+        {{-- 1. Jadwal Jam Presensi (Full-Width 4-Column Row — langsung terlihat tanpa scroll) --}}
+        <div class="bg-white rounded-[24px] p-6 border border-[#E2E8F0] space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-xl bg-[#0A74FF] text-white flex items-center justify-center shrink-0">
+                        <x-ui.icon name="clock" class="w-4 h-4" />
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-black text-[#121316]">Jadwal Jam Presensi Harian</h3>
+                        <p class="text-[11px] text-[#475569]">Semua waktu menggunakan zona WIB (Asia/Jakarta)</p>
+                    </div>
+                </div>
+                <x-ui.badge tone="dark">WIB</x-ui.badge>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div class="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <label class="block text-[10.5px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Mulai Absen Masuk</label>
+                    <input type="time" name="check_in_start" value="{{ old('check_in_start', substr((string)$schedule->check_in_start, 0, 5)) }}" required
+                           class="w-full px-3 py-2 rounded-xl bg-white border border-[#CBD5E1] focus:border-[#0A74FF] outline-none text-sm font-bold text-[#121316] gs-tabular">
+                </div>
+                <div class="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <label class="block text-[10.5px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Batas Tepat Waktu</label>
+                    <input type="time" name="late_after" value="{{ old('late_after', substr((string)$schedule->late_after, 0, 5)) }}" required
+                           class="w-full px-3 py-2 rounded-xl bg-white border border-[#CBD5E1] focus:border-[#0A74FF] outline-none text-sm font-bold text-[#121316] gs-tabular">
+                </div>
+                <div class="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <label class="block text-[10.5px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Akhir Absen Masuk</label>
+                    <input type="time" name="check_in_end" value="{{ old('check_in_end', substr((string)$schedule->check_in_end, 0, 5)) }}" required
+                           class="w-full px-3 py-2 rounded-xl bg-white border border-[#CBD5E1] focus:border-[#0A74FF] outline-none text-sm font-bold text-[#121316] gs-tabular">
+                </div>
+                <div class="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <label class="block text-[10.5px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Mulai Absen Pulang</label>
+                    <input type="time" name="check_out_start" value="{{ old('check_out_start', substr((string)$schedule->check_out_start, 0, 5)) }}" required
+                           class="w-full px-3 py-2 rounded-xl bg-white border border-[#CBD5E1] focus:border-[#0A74FF] outline-none text-sm font-bold text-[#121316] gs-tabular">
+                </div>
+            </div>
+        </div>
+
+        {{-- 2. Lokasi Kantor & Peta GPS --}}
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
 
-            {{-- Left Column: Form Inputs + Work Hours --}}
-            <div class="xl:col-span-5 space-y-5">
-
-                {{-- Location Info Card --}}
-                <div class="bg-white rounded-[24px] p-6 border border-slate-200/80 space-y-4">
+            {{-- Left Column: Identitas, Koordinat & Mode GPS --}}
+            <div class="xl:col-span-5 bg-white rounded-[24px] p-6 border border-[#E2E8F0] space-y-4">
+                <div class="space-y-4">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
-                            <x-ui.icon name="school" class="w-4 h-4 text-brand-600" />
-                            <h3 class="text-sm font-extrabold text-ink-950">Identitas & Koordinat Kantor</h3>
+                            <x-ui.icon name="map-pin" class="w-4 h-4 text-[#0A74FF]" />
+                            <h3 class="text-sm font-black text-[#121316]">Lokasi &amp; Radius Kantor</h3>
                         </div>
-                        <span class="px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[10px] font-bold uppercase tracking-wider">GPS</span>
+                        <x-ui.badge tone="brand">GPS</x-ui.badge>
                     </div>
 
                     <div>
-                        <label for="office-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Nama Lokasi Kantor</label>
+                        <label for="office-name" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Nama Lokasi Kantor</label>
                         <input id="office-name" type="text" name="name" value="{{ old('name', $schedule->name) }}" required
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FC] border border-slate-200 focus:bg-white focus:border-brand-500 outline-none text-sm font-medium transition">
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none text-sm font-medium transition">
                     </div>
 
                     <div>
-                        <label for="office-address" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Alamat Kantor</label>
+                        <label for="office-address" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Alamat Kantor</label>
                         <input id="office-address" type="text" name="office_address" value="{{ old('office_address', $schedule->office_address) }}"
                                placeholder="Jalan, Kecamatan, Kabupaten"
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FC] border border-slate-200 focus:bg-white focus:border-brand-500 outline-none text-sm transition">
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none text-sm transition">
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label for="input-lat" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Latitude</label>
+                            <label for="input-lat" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Latitude</label>
                             <input id="input-lat" type="text" name="latitude" value="{{ $initLat }}" required
-                                   class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FC] border border-slate-200 focus:bg-white focus:border-brand-500 outline-none text-xs sm:text-sm font-mono transition">
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none text-xs sm:text-sm font-mono transition">
                         </div>
                         <div>
-                            <label for="input-lng" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Longitude</label>
+                            <label for="input-lng" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Longitude</label>
                             <input id="input-lng" type="text" name="longitude" value="{{ $initLng }}" required
-                                   class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FC] border border-slate-200 focus:bg-white focus:border-brand-500 outline-none text-xs sm:text-sm font-mono transition">
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none text-xs sm:text-sm font-mono transition">
                         </div>
                     </div>
 
-                    <div class="pt-1">
+                    <div>
                         <div class="flex items-center justify-between mb-1.5">
-                            <label for="input-radius" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Radius Geofence (Meter)</label>
-                            <span id="radius-badge" class="px-2 py-0.5 rounded-full bg-blue-50 text-brand-700 text-[11px] font-extrabold gs-tabular">{{ $initRadius }} m</span>
+                            <label for="input-radius" class="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Radius Geofence (Meter)</label>
+                            <span id="radius-badge" class="px-2.5 py-0.5 rounded-full bg-[#0A74FF] text-white text-[11px] font-extrabold gs-tabular">{{ $initRadius }} m</span>
                         </div>
                         <div class="flex items-center gap-3">
                             <input id="radius-slider" type="range" min="10" max="1000" step="10" value="{{ min(max((int)$initRadius, 10), 1000) }}"
-                                   class="flex-1 accent-brand-600 cursor-pointer">
+                                   class="flex-1 accent-[#0A74FF] cursor-pointer">
                             <input id="input-radius" type="number" name="radius_meters" value="{{ $initRadius }}" min="10" max="5000" required
-                                   class="w-24 px-3 py-2 rounded-xl bg-[#F8F9FC] border border-slate-200 focus:bg-white focus:border-brand-500 outline-none text-sm font-bold text-center gs-tabular transition">
+                                   class="w-24 px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none text-sm font-bold text-center gs-tabular transition">
                         </div>
-                        <p class="text-[11px] text-ink-500 mt-1.5">Geser slider atau ketik angka (10–5000 m). Lingkaran biru di peta otomatis berubah.</p>
                     </div>
                 </div>
 
-                {{-- Work Schedule Hours Card --}}
-                <div class="bg-white rounded-[24px] p-6 border border-slate-200/80 space-y-4">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <x-ui.icon name="clock" class="w-4 h-4 text-brand-600" />
-                            <h3 class="text-sm font-extrabold text-ink-950">Jadwal Jam Presensi</h3>
+                <div class="pt-3 border-t border-[#E2E8F0]">
+                    <input type="hidden" name="gps_required" value="0">
+                    <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] cursor-pointer hover:border-[#0A74FF] transition">
+                        <input type="checkbox" name="gps_required" value="1"
+                               @checked(old('gps_required', $schedule->gps_required ?? true))
+                               class="mt-0.5 w-4 h-4 rounded accent-[#0A74FF] cursor-pointer">
+                        <div class="min-w-0">
+                            <div class="text-xs font-extrabold text-[#121316]">Wajibkan Validasi GPS &amp; Radius Kantor</div>
+                            <p class="text-[11px] text-[#475569] mt-0.5 leading-relaxed">
+                                Matikan jika ada siswa <strong>shift siang / WFH</strong> yang absen dari rumah. Jam presensi &amp; kamera selfie tetap wajib.
+                            </p>
                         </div>
-                        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-ink-600 text-[10px] font-bold uppercase tracking-wider">WIB</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div class="p-3 rounded-2xl bg-[#F8F9FC] border border-slate-200/70">
-                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Mulai Absen Masuk</label>
-                            <input type="time" name="check_in_start" value="{{ old('check_in_start', substr((string)$schedule->check_in_start, 0, 5)) }}" required
-                                   class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-brand-500 outline-none text-sm font-semibold gs-tabular">
-                        </div>
-                        <div class="p-3 rounded-2xl bg-[#F8F9FC] border border-slate-200/70">
-                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Batas Tepat Waktu</label>
-                            <input type="time" name="late_after" value="{{ old('late_after', substr((string)$schedule->late_after, 0, 5)) }}" required
-                                   class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-brand-500 outline-none text-sm font-semibold gs-tabular">
-                        </div>
-                        <div class="p-3 rounded-2xl bg-[#F8F9FC] border border-slate-200/70">
-                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Akhir Absen Masuk</label>
-                            <input type="time" name="check_in_end" value="{{ old('check_in_end', substr((string)$schedule->check_in_end, 0, 5)) }}" required
-                                   class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-brand-500 outline-none text-sm font-semibold gs-tabular">
-                        </div>
-                        <div class="p-3 rounded-2xl bg-[#F8F9FC] border border-slate-200/70">
-                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Mulai Absen Pulang</label>
-                            <input type="time" name="check_out_start" value="{{ old('check_out_start', substr((string)$schedule->check_out_start, 0, 5)) }}" required
-                                   class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-brand-500 outline-none text-sm font-semibold gs-tabular">
-                        </div>
-                    </div>
+                    </label>
                 </div>
             </div>
 

@@ -55,7 +55,7 @@
                 </div>
             </div>
             <div class="text-right">
-                <div class="text-base sm:text-lg font-black tracking-[0.2em] text-[#091A32]">KWITANSI</div>
+                <div class="text-base sm:text-lg font-black tracking-tight text-[#091A32]">KWITANSI</div>
                 <div class="text-[11px] font-bold text-[#091A32] mt-1 gs-tabular">No: {{ $invoiceNo }}</div>
             </div>
         </div>
@@ -78,7 +78,13 @@
             </div>
             <div class="grid grid-cols-12 gap-3 items-baseline">
                 <div class="col-span-4 font-extrabold uppercase tracking-wide text-[#091A32]">STATUS</div>
-                <div class="col-span-8 font-extrabold text-[#1D4ED8]">LUNAS (Terverifikasi)</div>
+                @if ($payment->status === 'LUNAS')
+                    <div class="col-span-8 font-extrabold text-[#1D4ED8]">LUNAS (Terverifikasi)</div>
+                @elseif ($payment->status === 'WAITING')
+                    <div class="col-span-8 font-extrabold text-[#D97706]">MENUNGGU VERIFIKASI ADMIN</div>
+                @else
+                    <div class="col-span-8 font-extrabold text-[#E11D48]">BELUM LUNAS (Kwitansi Konfirmasi Awal)</div>
+                @endif
             </div>
         </div>
 
@@ -98,7 +104,11 @@
         {{-- Footer Note Left & Signature Right --}}
         <div class="mt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-8">
             <div class="text-[10.5px] text-slate-600 space-y-2 max-w-sm leading-relaxed">
-                <p>* Kwitansi ini adalah bukti pembayaran yang sah dan diterbitkan secara elektronik oleh sistem Griyasoft.</p>
+                @if ($payment->status === 'LUNAS')
+                    <p>* Kwitansi ini adalah bukti pembayaran yang sah dan diterbitkan secara elektronik oleh sistem Griyasoft.</p>
+                @else
+                    <p>* Dokumen ini merupakan kwitansi awal untuk konfirmasi pembayaran. Status akan diubah menjadi <strong>LUNAS</strong> setelah dana diverifikasi masuk oleh Admin Griyasoft.</p>
+                @endif
                 <div class="pt-1 text-slate-700 font-semibold">
                     <div>Griyasoft - Software House &amp; Internship Center</div>
                     <div>hansa.griyasoft@gmail.com | 0812 6227 0465</div>

@@ -2,14 +2,11 @@
 
 namespace Database\Seeders;
 
-use App\Models\Article;
-use App\Models\Attendance;
+use App\Models\Journal;
 use App\Models\Major;
 use App\Models\Mentor;
-use App\Models\Product;
 use App\Models\School;
 use App\Models\Student;
-use App\Models\StudentPayment;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use Illuminate\Database\Seeder;
@@ -19,6 +16,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // 1. Admin Utama
         User::query()->firstOrCreate(
             ['email' => 'admin@griyasoft.id'],
             [
@@ -29,6 +27,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        // 2. Jadwal Kerja & Lokasi GPS Default
         WorkSchedule::query()->firstOrCreate(
             ['name' => 'Kantor Utama Griyasoft'],
             [
@@ -36,6 +35,7 @@ class DatabaseSeeder extends Seeder
                 'latitude' => -7.3900000,
                 'longitude' => 109.6900000,
                 'radius_meters' => 100,
+                'gps_required' => true,
                 'check_in_start' => '07:00:00',
                 'check_in_end' => '09:00:00',
                 'late_after' => '08:00:00',
@@ -44,26 +44,31 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $school1 = School::query()->firstOrCreate(['name' => 'SMKN 1 Pejawaran'], ['address' => 'Pejawaran, Banjarnegara']);
-        $school2 = School::query()->firstOrCreate(['name' => 'SMKN 1 Bawang'], ['address' => 'Bawang, Banjarnegara']);
+        // 3. Master Sekolah & Jurusan (diperlukan untuk akun & pendaftaran siswa)
+        $school1 = School::query()->firstOrCreate(['name' => 'SMKN 1 Pejawaran'], ['address' => 'Pejawaran, Banjarnegara', 'contact_person' => 'Bpk. Hendra', 'phone' => '081211112222']);
+        $school2 = School::query()->firstOrCreate(['name' => 'SMKN 1 Bawang'], ['address' => 'Bawang, Banjarnegara', 'contact_person' => 'Ibu Ratna', 'phone' => '081233334444']);
+        $school3 = School::query()->firstOrCreate(['name' => 'SMKN 1 Bukateja'], ['address' => 'Bukateja, Purbalingga', 'contact_person' => 'Bpk. Wahyu', 'phone' => '081255556666']);
 
         $major1 = Major::query()->firstOrCreate(['name' => 'PENGEMBANGAN PERANGKAT LUNAK DAN GIM'], ['code' => 'PPLG']);
         $major2 = Major::query()->firstOrCreate(['name' => 'TEKNIK JARINGAN KOMPUTER DAN TELEKOMUNIKASI'], ['code' => 'TJKT']);
+        $major3 = Major::query()->firstOrCreate(['name' => 'DESAIN KOMUNIKASI VISUAL'], ['code' => 'DKV']);
 
+        // 4. Akun Mentor
         $mentorUser = User::query()->firstOrCreate(
             ['email' => 'dafa@griyasoft.id'],
             [
                 'name' => "Dafa' Syafiq Nazhif Dhaifulloh",
                 'password' => Hash::make('password'),
                 'role' => 'mentor',
+                'phone' => '081262270465',
             ]
         );
-
         $mentor = Mentor::query()->firstOrCreate(
             ['email' => 'dafa@griyasoft.id'],
             [
                 'user_id' => $mentorUser->id,
                 'name' => "Dafa' Syafiq Nazhif Dhaifulloh",
+                'phone' => '081262270465',
                 'division' => 'Software Engineering',
                 'is_active' => true,
             ]
@@ -72,6 +77,27 @@ class DatabaseSeeder extends Seeder
             $mentor->update(['user_id' => $mentorUser->id]);
         }
 
+        $mentorUser2 = User::query()->firstOrCreate(
+            ['email' => 'andi@griyasoft.id'],
+            [
+                'name' => 'Andi Wijaya',
+                'password' => Hash::make('password'),
+                'role' => 'mentor',
+                'phone' => '081277778888',
+            ]
+        );
+        $mentor2 = Mentor::query()->firstOrCreate(
+            ['email' => 'andi@griyasoft.id'],
+            [
+                'user_id' => $mentorUser2->id,
+                'name' => 'Andi Wijaya',
+                'phone' => '081277778888',
+                'division' => 'Mobile Development',
+                'is_active' => true,
+            ]
+        );
+
+        // 5. Akun Siswa (Aktif, Pending, Alumni) tanpa data dummy transaksi/log
         $sampleStudents = [
             [
                 'name' => 'Aisyah',
@@ -82,6 +108,8 @@ class DatabaseSeeder extends Seeder
                 'mentor' => $mentor,
                 'has_laptop' => true,
                 'is_boarding' => true,
+                'start_date' => now()->startOfMonth()->toDateString(),
+                'end_date' => now()->startOfMonth()->addMonths(4)->toDateString(),
                 'status' => 'APPROVED',
             ],
             [
@@ -93,6 +121,8 @@ class DatabaseSeeder extends Seeder
                 'mentor' => $mentor,
                 'has_laptop' => true,
                 'is_boarding' => false,
+                'start_date' => now()->startOfMonth()->toDateString(),
+                'end_date' => now()->startOfMonth()->addMonths(4)->toDateString(),
                 'status' => 'APPROVED',
             ],
             [
@@ -104,11 +134,39 @@ class DatabaseSeeder extends Seeder
                 'mentor' => null,
                 'has_laptop' => true,
                 'is_boarding' => false,
+                'start_date' => now()->startOfMonth()->toDateString(),
+                'end_date' => now()->startOfMonth()->addMonths(4)->toDateString(),
                 'status' => 'PENDING',
+            ],
+            [
+                'name' => 'Nadia Putri',
+                'email' => 'nadia@griyasoft.id',
+                'gender' => 'PEREMPUAN',
+                'school' => $school3,
+                'major' => $major3,
+                'mentor' => $mentor2,
+                'has_laptop' => true,
+                'is_boarding' => true,
+                'start_date' => now()->startOfMonth()->toDateString(),
+                'end_date' => now()->startOfMonth()->addMonths(4)->toDateString(),
+                'status' => 'APPROVED',
+            ],
+            [
+                'name' => 'Bagas Pratama',
+                'email' => 'alumni@griyasoft.id',
+                'gender' => 'LAKI-LAKI',
+                'school' => $school3,
+                'major' => $major1,
+                'mentor' => $mentor,
+                'has_laptop' => true,
+                'is_boarding' => true,
+                'start_date' => now()->subMonths(5)->startOfMonth()->toDateString(),
+                'end_date' => now()->subDays(5)->toDateString(),
+                'status' => 'COMPLETED',
             ],
         ];
 
-        foreach ($sampleStudents as $idx => $item) {
+        foreach ($sampleStudents as $item) {
             $user = User::query()->firstOrCreate(
                 ['email' => $item['email']],
                 [
@@ -127,115 +185,36 @@ class DatabaseSeeder extends Seeder
                     'gender' => $item['gender'],
                     'has_laptop' => $item['has_laptop'],
                     'is_boarding' => $item['is_boarding'],
-                    'start_date' => now()->startOfMonth()->toDateString(),
-                    'end_date' => now()->startOfMonth()->addMonths(4)->toDateString(),
+                    'start_date' => $item['start_date'],
+                    'end_date' => $item['end_date'],
                     'status' => $item['status'],
                 ]
             );
 
-            if ($idx === 0) {
-                $todayAttendance = Attendance::query()
-                    ->where('student_id', $student->id)
-                    ->whereDate('date', today())
-                    ->first();
-                if (! $todayAttendance) {
-                    Attendance::query()->create([
-                        'student_id' => $student->id,
-                        'date' => today()->toDateString(),
-                        'check_in_at' => now()->setTime(7, 45),
-                        'check_in_lat' => -7.3900100,
-                        'check_in_lng' => 109.6900200,
-                        'check_in_distance' => 12,
-                        'status' => 'HADIR',
-                    ]);
-                }
+            if ($item['status'] === 'APPROVED') {
+                Journal::query()->firstOrCreate(
+                    ['student_id' => $student->id, 'date' => today()->subDays(2)->toDateString()],
+                    [
+                        'title' => 'Integrasi API Presensi & Validasi Lokasi',
+                        'activity' => 'Mempelajari endpoint Laravel Sanctum serta menguji alur presensi masuk dan pulang.',
+                        'obstacles' => 'Penyesuaian akurasi GPS di dalam ruangan.',
+                        'progress' => 100,
+                        'status' => 'REVIEWED',
+                        'mentor_note' => 'Bagus, lanjutkan pengujian di perangkat fisik.',
+                    ]
+                );
 
-                $months = [
-                    ['Desember 2026', '2026-12-01'],
-                    ['Januari 2027', '2027-01-01'],
-                    ['Februari 2027', '2027-02-01'],
-                    ['Maret 2027', '2027-03-01'],
-                ];
-                foreach ($months as [$label, $dueDate]) {
-                    StudentPayment::query()->firstOrCreate(
-                        ['student_id' => $student->id, 'title' => $label],
-                        [
-                            'period_type' => 'PERIODE BULANAN',
-                            'due_date' => $dueDate,
-                            'amount' => 300000,
-                            'status' => 'BELUM',
-                        ]
-                    );
-                }
+                Journal::query()->firstOrCreate(
+                    ['student_id' => $student->id, 'date' => today()->toDateString()],
+                    [
+                        'title' => 'Pengembangan Modul Rekap & Laporan PKL',
+                        'activity' => 'Menyusun tampilan rekap kehadiran bulanan siswa dan sinkronisasi tagihan.',
+                        'obstacles' => null,
+                        'progress' => 85,
+                        'status' => 'SUBMITTED',
+                    ]
+                );
             }
-        }
-
-        // Seed public Products & Articles so landing cards open real detail pages
-        $seedProducts = [
-            [
-                'name' => 'Absensi PKL Flutter',
-                'category' => 'APK',
-                'description' => "Aplikasi absensi mobile Android berbasis Flutter untuk peserta PKL Griyasoft.\n\nFitur utama:\n- Validasi radius GPS (geofencing) real-time\n- Verifikasi foto selfie masuk (IN) dan pulang (OUT)\n- Jurnal harian, pengajuan izin/sakit, tagihan, dan portofolio proyek",
-                'price' => 0,
-                'is_active' => true,
-            ],
-            [
-                'name' => 'Admin Command Center',
-                'category' => 'WEB',
-                'description' => "Dashboard web terpusat berbasis Laravel untuk mengelola seluruh ekosistem PKL.\n\nFitur utama:\n- Approval siswa baru & penugasan mentor\n- Monitoring presensi harian lengkap dengan foto IN/OUT\n- Analitik lengkap, manajemen proyek, pembayaran, dan pembukuan kas",
-                'price' => 0,
-                'is_active' => true,
-            ],
-            [
-                'name' => 'Griyasoft Sanctum API',
-                'category' => 'API',
-                'description' => "REST API v1 aman berbasis Laravel Sanctum yang menghubungkan aplikasi mobile Flutter, web PWA, dan dashboard admin.\n\nMendukung autentikasi token, konfigurasi geofencing GPS dinamis, unggah foto presensi, jurnal, proyek, dan pembayaran.",
-                'price' => 0,
-                'is_active' => true,
-            ],
-            [
-                'name' => 'Rekap & Export Otomatis',
-                'category' => 'REPORT',
-                'description' => "Sistem pelaporan dan ekspor data kehadiran serta peserta PKL otomatis dalam format PDF cetak dan Excel CSV.\n\nMemudahkan pembimbing sekolah dan admin memantau kedisiplinan siswa secara periodik.",
-                'price' => 0,
-                'is_active' => true,
-            ],
-        ];
-        foreach ($seedProducts as $p) {
-            Product::query()->firstOrCreate(['name' => $p['name']], $p);
-        }
-
-        $seedArticles = [
-            [
-                'title' => 'Peluncuran Aplikasi Absensi PKL Mobile dengan Validasi Radius GPS',
-                'slug' => 'peluncuran-aplikasi-absensi-pkl-mobile-gps',
-                'category' => 'Produk',
-                'excerpt' => 'Griyasoft resmi merilis aplikasi mobile PKL dengan validasi lokasi GPS real-time dan foto selfie IN/OUT.',
-                'content' => "Griyasoft resmi meluncurkan aplikasi absensi PKL berbasis Flutter yang terintegrasi penuh dengan dashboard web Admin & Mentor.\n\nMelalui fitur geofencing GPS dan verifikasi foto selfie, setiap presensi masuk dan pulang siswa tercatat akurat beserta jarak dari kantor.\n\nSelain presensi, siswa juga dapat mengisi jurnal harian, mengunggah proyek PKL, memeriksa tagihan, hingga mengajukan izin atau sakit langsung dari ponsel.",
-                'is_published' => true,
-                'published_at' => now()->subDays(2),
-            ],
-            [
-                'title' => 'Penyambutan Peserta PKL SMKN Partner Gelombang Baru 2026',
-                'slug' => 'penyambutan-peserta-pkl-smkn-partner-2026',
-                'category' => 'Kegiatan',
-                'excerpt' => 'Peserta PKL dari berbagai SMK mitra memulai program bimbingan industri di Griyasoft Banjarnegara.',
-                'content' => "Gelombang baru peserta PKL dari SMKN 1 Pejawaran, SMKN 1 Bawang, dan sekolah mitra lainnya resmi bergabung di Griyasoft.\n\nSelama program berlangsung, setiap siswa didampingi oleh mentor divisi untuk mengerjakan proyek nyata mulai dari pengembangan web Laravel, aplikasi mobile Flutter, hingga UI/UX design.",
-                'is_published' => true,
-                'published_at' => now()->subDays(5),
-            ],
-            [
-                'title' => 'Bagaimana Kurikulum Proyek Nyata Mempercepat Kesiapan Kerja Siswa',
-                'slug' => 'kurikulum-proyek-nyata-kesiapan-kerja-siswa',
-                'category' => 'Alumni',
-                'excerpt' => 'Pendekatan belajar berbasis proyek industri membantu siswa PKL membangun portofolio sebelum lulus.',
-                'content' => "Di Griyasoft, siswa PKL tidak hanya mempelajari teori tetapi langsung terlibat dalam siklus pengembangan perangkat lunak nyata.\n\nMelalui pencatatan jurnal harian yang direview mentor dan publikasi portofolio proyek, lulusan PKL memiliki bekal pengalaman teknis, kolaborasi tim, dan disiplin kerja yang siap digunakan di dunia industri.",
-                'is_published' => true,
-                'published_at' => now()->subDays(9),
-            ],
-        ];
-        foreach ($seedArticles as $a) {
-            Article::query()->firstOrCreate(['slug' => $a['slug']], $a);
         }
     }
 }

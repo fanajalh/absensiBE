@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 class WorkSchedule extends Model
 {
-    public const ACTIVE_CACHE_KEY = 'work_schedule:active:v2';
+    public const ACTIVE_CACHE_KEY = 'work_schedule:active:v3';
 
     protected $fillable = [
         'name',
@@ -16,6 +16,7 @@ class WorkSchedule extends Model
         'latitude',
         'longitude',
         'radius_meters',
+        'gps_required',
         'check_in_start',
         'check_in_end',
         'late_after',
@@ -35,6 +36,7 @@ class WorkSchedule extends Model
             'latitude' => 'float',
             'longitude' => 'float',
             'radius_meters' => 'integer',
+            'gps_required' => 'boolean',
             'is_active' => 'boolean',
         ];
     }
@@ -56,6 +58,7 @@ class WorkSchedule extends Model
                 'latitude' => -7.3900000,
                 'longitude' => 109.6900000,
                 'radius_meters' => 100,
+                'gps_required' => true,
                 'check_in_start' => '07:00:00',
                 'check_in_end' => '09:00:00',
                 'late_after' => '08:00:00',
@@ -75,6 +78,7 @@ class WorkSchedule extends Model
                     'latitude' => -7.3900000,
                     'longitude' => 109.6900000,
                     'radius_meters' => 100,
+                    'gps_required' => true,
                     'check_in_start' => '07:00:00',
                     'check_in_end' => '09:00:00',
                     'late_after' => '08:00:00',

@@ -148,7 +148,7 @@ class MentorPortalController extends Controller
         $studentIds = Student::query()->where('mentor_id', $mentor->id)->pluck('id');
         $status = $request->string('status')->toString();
 
-        $journals = Journal::query()
+        $allJournals = Journal::query()
             ->whereIn('student_id', $studentIds)
             ->with(['student.user', 'student.school'])
             ->when($status !== '', function ($q) use ($status) {
@@ -156,16 +156,33 @@ class MentorPortalController extends Controller
                     $q->where(function ($sub) {
                         $sub->whereNull('status')->orWhereIn('status', ['PENDING', 'SUBMITTED']);
                     });
+                } elseif ($status === 'APPROVED') {
+                    $q->whereIn('status', ['APPROVED', 'REVIEWED']);
                 } else {
                     $q->where('status', $status);
                 }
             })
             ->latest('date')
-            ->latest()
-            ->paginate(15)
-            ->withQueryString();
+            ->latest('id')
+            ->get();
 
-        return view('mentor.journals.index', compact('mentor', 'journals', 'status'));
+        $groupedJournals = $allJournals
+            ->groupBy('student_id')
+            ->map(function ($items) {
+                $first = $items->first();
+                $pendingCount = $items->filter(fn (Journal $j) => in_array($j->status, [null, '', 'PENDING', 'SUBMITTED'], true))->count();
+
+                return [
+                    'student' => $first->student,
+                    'journals' => $items->values(),
+                    'pending_count' => $pendingCount,
+                    'latest_date' => $first->date?->format('Y-m-d') ?? '0000-00-00',
+                ];
+            })
+            ->sortByDesc(fn (array $g) => ($g['pending_count'] > 0 ? '1_' : '0_').$g['latest_date'])
+            ->values();
+
+        return view('mentor.journals.index', compact('mentor', 'groupedJournals', 'status'));
     }
 
     public function reviewJournal(Request $request, Journal $journal): RedirectResponse

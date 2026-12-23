@@ -36,6 +36,28 @@ class User extends Authenticatable
         return $this->hasOne(Mentor::class);
     }
 
+    public function getAvatarUrlAttribute(): string
+    {
+        $presets = ['male_1', 'male_2', 'male_3', 'male_4', 'female_1', 'female_2', 'female_3', 'female_4'];
+        $raw = trim((string) ($this->avatar ?? ''));
+
+        if ($raw !== '' && in_array($raw, $presets, true)) {
+            $relative = 'avatars/'.$raw.'.svg';
+        } elseif ($raw !== '') {
+            $relative = 'storage/'.ltrim($raw, '/');
+        } else {
+            $isFemale = in_array(strtoupper((string) $this->student?->gender), ['P', 'PEREMPUAN'], true);
+            $defaultPreset = $isFemale ? 'female_1' : 'male_1';
+            $relative = 'avatars/'.$defaultPreset.'.svg';
+        }
+
+        if (app()->runningInConsole() || ! request()) {
+            return asset($relative);
+        }
+
+        return rtrim(request()->getSchemeAndHttpHost(), '/').'/'.$relative;
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

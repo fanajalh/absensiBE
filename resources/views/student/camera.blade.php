@@ -33,28 +33,28 @@
         </div>
     </section>
 
-    <div class="px-4 lg:px-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {{-- Camera Card --}}
-        <div class="lg:col-span-7 bg-white rounded-[28px] p-4 sm:p-5 space-y-4">
+    <div class="px-4 lg:px-0">
+        {{-- Camera Card (Dedicated — Izin & Sakit is now on /student/leave) --}}
+        <div class="max-w-xl mx-auto bg-white rounded-[28px] p-4 sm:p-5 space-y-4">
             @if ($isLeave)
-                <div class="p-5 rounded-[22px] bg-[#FFFBEB] text-center space-y-2">
-                    <div class="text-sm font-black text-[#D97706]">Status Hari Ini: {{ $today->status }}</div>
-                    <p class="text-xs text-[#475569]">{{ $today->notes }}</p>
+                <div class="p-5 rounded-[22px] bg-[#D97706] text-white text-center space-y-2">
+                    <div class="text-sm font-black">Status Hari Ini: {{ $today->status }}</div>
+                    <p class="text-xs font-medium">{{ $today->notes }}</p>
                 </div>
             @elseif ($isCheckedIn && $isCheckedOut)
-                <div class="p-6 rounded-[22px] bg-[#ECFDF5] text-center space-y-2">
-                    <div class="text-base font-black text-[#059669]">Presensi Hari Ini Lengkap</div>
-                    <p class="text-xs font-semibold text-[#059669]">
-                        Masuk: {{ $today->check_in_at->format('H:i') }} WIB · Pulang: {{ $today->check_out_at->format('H:i') }} WIB
+                <div class="p-6 rounded-[22px] bg-[#059669] text-white text-center space-y-2">
+                    <div class="text-base font-black">Presensi Hari Ini Lengkap</div>
+                    <p class="text-xs font-semibold">
+                        Masuk: {{ $today->check_in_at->format('H:i') }} WIB &middot; Pulang: {{ $today->check_out_at->format('H:i') }} WIB
                     </p>
                 </div>
             @else
-                <div class="relative rounded-[24px] overflow-hidden bg-[#121316] aspect-[3/4] sm:aspect-[4/3] max-h-[380px] flex items-center justify-center">
+                <div class="relative w-full rounded-[24px] overflow-hidden bg-[#121316] aspect-[3/4] sm:aspect-[4/3] max-h-[380px] flex items-center justify-center">
                     <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
                     <img id="photoPreview" src="" alt="Preview Selfie" class="hidden w-full h-full object-cover">
                     <canvas id="cameraCanvas" class="hidden"></canvas>
 
-                    <div class="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#121316]/80 text-[#C8FF3E] text-[10.5px] font-extrabold">
+                    <div class="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#121316] text-[#C8FF3E] text-[10.5px] font-extrabold">
                         {{ $isCheckedIn ? 'SELFIE PULANG (OUT)' : 'SELFIE MASUK (IN)' }}
                     </div>
                 </div>
@@ -83,11 +83,6 @@
                     <input type="hidden" name="longitude" id="lngInput">
                     <input type="hidden" name="photo_data" id="photoDataInput">
 
-                    <div>
-                        <label class="block text-[11px] font-bold text-[#475569] mb-1">Atau Pilih Foto Kamera/Galeri (Fallback)</label>
-                        <input type="file" name="photo" accept="image/*" capture="user" class="w-full text-xs file:mr-3 file:py-2 file:px-3.5 file:rounded-full file:border-0 file:bg-[#EAF2FF] file:text-[#0A74FF] file:font-bold">
-                    </div>
-
                     @if (! $isCheckedIn)
                         <input type="text" name="notes" placeholder="Catatan kehadiran (opsional)..."
                                class="w-full px-4 py-3 rounded-2xl bg-[#F7F9FD] text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0A74FF]">
@@ -99,32 +94,6 @@
                     </button>
                 </form>
             @endif
-        </div>
-
-        {{-- Pengajuan Izin / Sakit --}}
-        <div id="izin" class="lg:col-span-5 bg-white rounded-[28px] p-5 space-y-4">
-            <div class="flex items-center gap-3">
-                <div class="w-12 h-12 p-1.5 rounded-2xl bg-[#FFFBEB] shrink-0">
-                    <img src="/images/characters/leave.svg" alt="Izin" class="w-full h-full object-contain">
-                </div>
-                <div>
-                    <h3 class="text-[15.5px] font-black text-[#121316]">Pengajuan Izin / Sakit</h3>
-                    <p class="text-xs text-[#475569]">Laporkan jika berhalangan hadir hari ini.</p>
-                </div>
-            </div>
-
-            <form method="POST" action="{{ route('student.leave') }}" class="space-y-3 text-xs">
-                @csrf
-                <select name="status" class="w-full px-4 py-3 rounded-2xl bg-[#F7F9FD] text-[13px] font-bold">
-                    <option value="IZIN">IZIN</option>
-                    <option value="SAKIT">SAKIT</option>
-                </select>
-                <textarea name="notes" rows="3" required placeholder="Tuliskan alasan izin atau sakit..."
-                          class="w-full px-4 py-3 rounded-2xl bg-[#F7F9FD] text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0A74FF]"></textarea>
-                <button type="submit" class="w-full h-[48px] rounded-full bg-[#121316] text-white text-xs font-extrabold cursor-pointer">
-                    Kirim Pengajuan
-                </button>
-            </form>
         </div>
     </div>
 </div>

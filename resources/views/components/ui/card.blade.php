@@ -6,10 +6,10 @@
 
 @php
     $styles = [
-        'default' => 'bg-white border border-slate-200/80 text-ink-950',
-        'soft'    => 'bg-surface-soft border border-brand-100/80 text-ink-950',
-        'dark'    => 'bg-ink-950 border border-white/10 text-white',
-        'glass'   => 'bg-white/90 backdrop-blur-md border border-white/60 text-ink-950 shadow-lg shadow-ink-950/10',
+        'default' => 'bg-white border border-[#E2E8F0] text-[#121316]',
+        'soft'    => 'bg-[#F2F6FC] border border-[#DBEAFE] text-[#121316]',
+        'dark'    => 'bg-[#121316] border border-[#23262E] text-white',
+        'glass'   => 'bg-white border border-[#E2E8F0] text-[#121316]',
     ];
 
     $classes = 'rounded-bento ' . ($styles[$variant] ?? $styles['default']) . ' ' . $padding . ($hover ? ' gs-card-hover' : '');

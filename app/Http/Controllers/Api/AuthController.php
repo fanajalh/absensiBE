@@ -146,7 +146,7 @@ class AuthController extends Controller
                 ], 403);
             }
 
-            if ($user->student->status !== 'APPROVED') {
+            if (! in_array($user->student->status, ['APPROVED', 'COMPLETED'], true)) {
                 return response()->json([
                     'message' => 'Akun PKL Anda belum aktif (status: '.$user->student->status.').',
                     'status' => $user->student->status,
@@ -205,6 +205,8 @@ class AuthController extends Controller
             'email' => $user->email,
             'role' => $user->role,
             'phone' => $user->phone,
+            'avatar' => $user->avatar,
+            'avatar_url' => $user->avatar_url,
             'mentor_profile' => $mentorProfile ? [
                 'id' => $mentorProfile->id,
                 'name' => $mentorProfile->name,
@@ -238,6 +240,7 @@ class AuthController extends Controller
             'latitude' => $schedule->latitude,
             'longitude' => $schedule->longitude,
             'radius_meters' => $schedule->radius_meters,
+            'gps_required' => (bool) ($schedule->gps_required ?? true),
             'check_in_start' => substr((string) $schedule->check_in_start, 0, 5),
             'check_in_end' => substr((string) $schedule->check_in_end, 0, 5),
             'late_after' => substr((string) $schedule->late_after, 0, 5),

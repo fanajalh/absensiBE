@@ -46,7 +46,7 @@
     </style>
 </head>
 <body class="bg-white text-ink-950 antialiased selection:bg-brand-100 selection:text-brand-900">
-<div id="gs-scroll-progress" class="fixed top-0 left-0 h-[3px] bg-brand-600 z-[60] transition-[width] duration-75" style="width: 0%;"></div>
+<div id="gs-scroll-progress" class="fixed top-0 left-0 h-[3px] bg-[#C8FF3E] z-[60] transition-[width] duration-75" style="width: 0%;"></div>
 
 {{-- =====================================================================
      FLOATING FIXED PILL NAVBAR (FOLLOWS SCROLL + AUTO ACTIVE STATE)
@@ -54,7 +54,7 @@
 <header id="floating-navbar" class="fixed top-6 left-0 right-0 z-50 pointer-events-none transition-all duration-300">
     <div class="w-full max-w-[1460px] mx-auto px-6 sm:px-10 flex items-center justify-between gap-3">
         {{-- Brand Pill --}}
-        <a href="#home" class="pointer-events-auto h-11 inline-flex items-center gap-2.5 bg-white/95 backdrop-blur-md border border-slate-200/80 text-ink-950 pl-2 pr-4 rounded-full shrink-0 whitespace-nowrap transition hover:border-brand-300">
+        <a href="#home" class="pointer-events-auto h-12 inline-flex items-center gap-2.5 bg-white border border-[#E2E8F0] text-[#121316] pl-2.5 pr-4 rounded-full shrink-0 whitespace-nowrap transition hover:border-[#0A74FF]">
             <span class="w-7 h-7 rounded-full bg-white p-0.5 flex items-center justify-center overflow-hidden">
                 <img src="{{ asset('images/logo-icon.png') }}" alt="Griyasoft" class="w-full h-full object-contain">
             </span>
@@ -62,17 +62,22 @@
         </a>
 
         {{-- Center Nav Pill --}}
-        <nav class="pointer-events-auto hidden lg:flex items-center gap-1 h-11 bg-white/95 backdrop-blur-md border border-slate-200/80 text-ink-700 px-1.5 rounded-full text-xs font-semibold whitespace-nowrap">
-            <a href="#home" data-nav="home" class="nav-pill-link px-3.5 py-1.5 rounded-full bg-brand-50 text-brand-700 transition">Home</a>
-            <a href="#tentang" data-nav="tentang" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Tentang</a>
-            <a href="#alur" data-nav="alur" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Program PKL</a>
-            <a href="#why" data-nav="why" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Keunggulan</a>
-            <a href="#produk" data-nav="produk" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Produk</a>
-            <a href="#berita" data-nav="berita" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-slate-100 transition">Berita</a>
-            <a href="#kontak" class="ml-1 inline-flex items-center gap-2 bg-slate-100 hover:bg-brand-50 text-ink-500 pl-3 pr-1 py-1 rounded-full transition">
-                <span class="text-[11px]">Kontak</span>
-                <span class="w-6 h-6 rounded-full bg-ink-950 text-white flex items-center justify-center">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <nav class="pointer-events-auto hidden lg:flex items-center gap-1 h-12 bg-white border border-[#E2E8F0] text-[#121316] px-2 rounded-full text-[13px] font-semibold whitespace-nowrap">
+            <a href="#home" data-nav="home" class="nav-pill-link px-3.5 py-1.5 rounded-full bg-[#C8FF3E] text-[#121316] font-bold transition">Home</a>
+            <a href="#tentang" data-nav="tentang" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-[#F1F5F9] transition">Tentang</a>
+            <a href="#alur" data-nav="alur" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-[#F1F5F9] transition">Program PKL</a>
+            <a href="#why" data-nav="why" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-[#F1F5F9] transition">Keunggulan</a>
+            @if (isset($dbProducts) && $dbProducts->isNotEmpty())
+                <a href="#produk" data-nav="produk" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-[#F1F5F9] transition">Produk</a>
+            @endif
+            <a href="#download" data-nav="download" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-[#F1F5F9] transition">Download APK</a>
+            @if (isset($dbArticles) && $dbArticles->isNotEmpty())
+                <a href="#berita" data-nav="berita" class="nav-pill-link px-3.5 py-1.5 rounded-full hover:bg-[#F1F5F9] transition">Berita</a>
+            @endif
+            <a href="#kontak" class="ml-1 inline-flex items-center gap-2 bg-[#121316] hover:bg-[#0A74FF] text-white pl-3.5 pr-1.5 py-1 rounded-full transition">
+                <span class="text-[11px] font-bold">Kontak</span>
+                <span class="w-6 h-6 rounded-full bg-[#C8FF3E] text-[#121316] flex items-center justify-center">
+                    <x-ui.icon name="arrow-right" class="w-3 h-3" strokeWidth="2.4" />
                 </span>
             </a>
         </nav>
@@ -87,16 +92,16 @@
                         default => route('admin.dashboard'),
                     };
                 @endphp
-                <a href="{{ $landingDash }}" class="h-11 inline-flex items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/80 hover:border-brand-400 hover:text-brand-700 text-ink-950 px-4 sm:px-5 rounded-full text-xs font-bold whitespace-nowrap transition">
+                <a href="{{ $landingDash }}" class="h-12 inline-flex items-center gap-2 bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] px-4 sm:px-5 rounded-full text-xs font-extrabold whitespace-nowrap transition">
                     Dashboard
                 </a>
             @else
-                <a href="{{ route('login') }}" class="h-11 inline-flex items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/80 hover:border-brand-400 hover:text-brand-700 text-ink-950 px-4 sm:px-5 rounded-full text-xs font-bold whitespace-nowrap transition">
+                <a href="{{ route('login') }}" class="h-12 inline-flex items-center gap-2 bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] px-4 sm:px-5 rounded-full text-xs font-extrabold whitespace-nowrap transition">
                     Login
                 </a>
             @endauth
             <button type="button" id="landingMobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false"
-                    class="lg:hidden w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-slate-200/80 text-ink-950 flex items-center justify-center cursor-pointer transition hover:border-brand-400">
+                    class="lg:hidden w-11 h-11 rounded-full bg-white border border-[#E2E8F0] text-[#121316] flex items-center justify-center cursor-pointer transition hover:border-[#0A74FF]">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                 </svg>
@@ -106,14 +111,19 @@
 
     {{-- Mobile Dropdown Navigation (< lg) --}}
     <div id="landingMobileMenu" class="hidden lg:hidden pointer-events-auto max-w-[1460px] mx-auto px-6 sm:px-10 mt-2.5">
-        <nav class="bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-3xl p-3 shadow-lg grid grid-cols-2 gap-1.5 text-xs font-bold text-ink-700">
-            <a href="#home" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Home</a>
-            <a href="#tentang" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Tentang</a>
-            <a href="#alur" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Program PKL</a>
-            <a href="#why" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Keunggulan</a>
-            <a href="#produk" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Produk</a>
-            <a href="#berita" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-brand-50 hover:text-brand-700 transition">Berita</a>
-            <a href="#kontak" class="landing-mob-link col-span-2 px-3.5 py-2.5 rounded-2xl bg-ink-950 text-white text-center transition">Kontak &amp; Pendaftaran</a>
+        <nav class="bg-white border border-[#E2E8F0] rounded-3xl p-3 shadow-lg grid grid-cols-2 gap-1.5 text-xs font-bold text-[#334155]">
+            <a href="#home" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-[#EAF2FF] hover:text-[#0A74FF] transition">Home</a>
+            <a href="#tentang" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-[#EAF2FF] hover:text-[#0A74FF] transition">Tentang</a>
+            <a href="#alur" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-[#EAF2FF] hover:text-[#0A74FF] transition">Program PKL</a>
+            <a href="#why" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-[#EAF2FF] hover:text-[#0A74FF] transition">Keunggulan</a>
+            @if (isset($dbProducts) && $dbProducts->isNotEmpty())
+                <a href="#produk" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-[#EAF2FF] hover:text-[#0A74FF] transition">Produk</a>
+            @endif
+            <a href="#download" class="landing-mob-link px-3.5 py-2.5 rounded-2xl bg-[#C8FF3E] text-[#121316] transition">Download APK</a>
+            @if (isset($dbArticles) && $dbArticles->isNotEmpty())
+                <a href="#berita" class="landing-mob-link px-3.5 py-2.5 rounded-2xl hover:bg-[#EAF2FF] hover:text-[#0A74FF] transition">Berita</a>
+            @endif
+            <a href="#kontak" class="landing-mob-link px-3.5 py-2.5 rounded-2xl bg-[#121316] text-white text-center transition">Kontak</a>
         </nav>
     </div>
 </header>
@@ -147,46 +157,46 @@
                 <h1 class="text-4xl sm:text-5xl lg:text-[3.85rem] font-medium leading-[1.08] gs-display text-white">
                     Membangun Talenta<br>
                     <span class="inline-flex items-center gap-3">
-                        Masa Depan Digital
-                        <span class="hidden sm:inline-flex w-10 h-10 rounded-full border border-white/40 items-center justify-center text-brand-300">
-                            <x-ui.icon name="sun-burst" class="w-5 h-5" strokeWidth="1.8" />
+                        Masa Depan <span class="text-[#C8FF3E]">Digital</span>
+                        <span class="hidden sm:inline-flex w-10 h-10 rounded-full bg-[#C8FF3E] items-center justify-center text-[#121316]">
+                            <x-ui.icon name="sun-burst" class="w-5 h-5" strokeWidth="2.2" />
                         </span>
                     </span>
                 </h1>
                 <div class="mt-7 flex flex-wrap items-center gap-3">
-                    <a href="{{ $apkUrl }}" download class="inline-flex items-center gap-2.5 bg-white hover:bg-brand-50 text-ink-950 px-5 py-2.5 rounded-full text-xs font-bold shadow-lg transition">
-                        <x-ui.icon name="download" class="w-4 h-4 text-brand-600" strokeWidth="2.2" />
+                    <a href="{{ $apkUrl }}" download class="inline-flex items-center gap-2.5 bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] px-5 py-2.5 rounded-full text-xs font-extrabold transition">
+                        <x-ui.icon name="download" class="w-4 h-4" strokeWidth="2.4" />
                         <span>Download APK Android</span>
                         @if(!empty($apkMeta['version']))
-                            <span class="px-2 py-0.5 rounded-full bg-brand-100 text-brand-700 text-[10px] font-extrabold">v{{ $apkMeta['version'] }}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-[#121316] text-[#C8FF3E] text-[10px] font-extrabold">v{{ $apkMeta['version'] }}</span>
                         @endif
                     </a>
-                    <a href="#alur" class="inline-flex items-center gap-2.5 border border-white/45 hover:bg-white hover:text-ink-950 text-white px-5 py-2.5 rounded-full text-xs font-semibold transition">
+                    <a href="#alur" class="inline-flex items-center gap-2.5 bg-[#121316] hover:bg-[#0A74FF] text-white px-5 py-2.5 rounded-full text-xs font-bold transition">
                         <span>Gabung Program PKL</span>
-                        <x-ui.icon name="arrow-right" class="w-3.5 h-3.5" />
+                        <x-ui.icon name="arrow-right" class="w-3.5 h-3.5 text-[#C8FF3E]" />
                     </a>
                 </div>
             </div>
 
             {{-- Floating Blue Accent Card --}}
             <div class="lg:col-span-4 lg:justify-self-end w-full max-w-[245px]">
-                <div class="rounded-[24px] bg-brand-600/95 backdrop-blur-sm p-5 text-white shadow-2xl border border-white/20 flex flex-col justify-between min-h-[200px]">
+                <div class="rounded-[24px] bg-[#0A74FF] p-5 text-white border-2 border-[#C8FF3E] flex flex-col justify-between min-h-[200px]">
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span class="text-3xl font-extrabold gs-tabular">4.9</span>
-                            <x-ui.icon name="star" class="w-5 h-5 text-brand-200" />
+                            <x-ui.icon name="star" class="w-5 h-5 text-[#C8FF3E]" />
                         </div>
-                        <p class="text-[11px] text-brand-100 mt-1 leading-snug">
+                        <p class="text-[11px] text-[#EAF2FF] font-semibold mt-1 leading-snug">
                             {{ max($stats['students'], 53) }}+ Siswa PKL & {{ max($stats['schools'], 10) }} SMK Partner
                         </p>
                         <div class="mt-3.5 flex -space-x-2">
-                            <img src="{{ asset('images/avatars/female_1.svg') }}" alt="Siswa 1" class="w-8 h-8 rounded-full bg-white ring-2 ring-brand-600 object-cover">
-                            <img src="{{ asset('images/avatars/male_1.svg') }}" alt="Siswa 2" class="w-8 h-8 rounded-full bg-brand-100 ring-2 ring-brand-600 object-cover">
-                            <img src="{{ asset('images/avatars/female_2.svg') }}" alt="Siswa 3" class="w-8 h-8 rounded-full bg-white ring-2 ring-brand-600 object-cover">
+                            <img src="{{ asset('images/avatars/female_1.svg') }}" alt="Siswa 1" class="w-8 h-8 rounded-full bg-white ring-2 ring-[#C8FF3E] object-cover">
+                            <img src="{{ asset('images/avatars/male_1.svg') }}" alt="Siswa 2" class="w-8 h-8 rounded-full bg-[#EAF2FF] ring-2 ring-[#C8FF3E] object-cover">
+                            <img src="{{ asset('images/avatars/female_2.svg') }}" alt="Siswa 3" class="w-8 h-8 rounded-full bg-white ring-2 ring-[#C8FF3E] object-cover">
                         </div>
                     </div>
                     <div class="mt-4 flex items-center justify-between">
-                        <span class="text-[11px] font-semibold text-brand-100">Talent Hub PKL</span>
+                        <span class="text-[11px] font-bold text-[#C8FF3E]">Talent Hub PKL</span>
                         <x-ui.icon-arrow variant="dark" href="#tentang" />
                     </div>
                 </div>
@@ -196,27 +206,27 @@
         {{-- Bottom Row: 2 Symmetric Floating White Bento Cards inside Hero --}}
         <div class="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-4">
             {{-- Left Floating Card --}}
-            <div class="bg-white/95 backdrop-blur rounded-[24px] p-4 sm:p-5 text-ink-950 flex items-center gap-4 shadow-lg">
+            <div class="bg-white rounded-[24px] p-4 sm:p-5 text-[#121316] flex items-center gap-4">
                 <img src="https://images.unsplash.com/photo-1551650975-87deedd944c3?auto=format&fit=crop&w=400&q=80"
                      alt="Absensi Mobile"
                      class="w-28 sm:w-36 h-24 sm:h-28 rounded-2xl object-cover shrink-0">
                 <div class="min-w-0">
-                    <h3 class="text-base font-extrabold text-ink-950 gs-display">Absensi PKL Mobile</h3>
-                    <p class="text-xs text-ink-500 mt-1 line-clamp-2 max-w-xs">
-                        Validasi lokasi GPS radius kantor & kamera in-app langsung dari Android.
+                    <h3 class="text-base font-extrabold text-[#121316] gs-display">Absensi PKL Mobile</h3>
+                    <p class="text-xs text-[#475569] mt-1 line-clamp-2 max-w-xs">
+                        Validasi lokasi GPS radius kantor &amp; kamera in-app langsung dari Android.
                     </p>
                     <div class="mt-3 flex items-center gap-2">
-                        <a href="{{ $apkUrl }}" download class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition">
-                            <x-ui.icon name="download" class="w-3.5 h-3.5" strokeWidth="2.2" />
+                        <a href="#download" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-[11px] font-extrabold transition">
+                            <x-ui.icon name="download" class="w-3.5 h-3.5" strokeWidth="2.4" />
                             <span>Download APK</span>
                         </a>
-                        <x-ui.icon-arrow variant="brand" href="#produk" class="!w-7 !h-7" />
+                        <x-ui.icon-arrow variant="brand" href="#download" class="!w-7 !h-7" />
                     </div>
                 </div>
             </div>
 
             {{-- Right Floating Card --}}
-            <div class="bg-white/95 backdrop-blur rounded-[24px] p-4 sm:p-5 text-ink-950 flex items-center justify-between gap-4 shadow-lg">
+            <div class="bg-white rounded-[24px] p-4 sm:p-5 text-[#121316] flex items-center justify-between gap-4">
                 <div class="min-w-0">
                     <h3 class="text-base font-extrabold text-ink-950 gs-display">Griyasoft System V2</h3>
                     <p class="text-xs text-ink-500 mt-1 max-w-xs">Panel admin terpusat untuk approval siswa, mentor, rekap absensi, & laporan PDF/CSV.</p>
@@ -247,7 +257,7 @@
             </span>
             Ekosistem Digital<br>
             <span class="md:ml-10">untuk mencetak talenta</span>
-            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-100 text-brand-600 align-middle mx-1">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#C8FF3E] text-[#121316] align-middle mx-1">
                 <x-ui.icon name="sparkle" class="w-3.5 h-3.5" />
             </span><br>
             <span class="md:ml-24">siap industri tanpa batas</span>
@@ -314,7 +324,7 @@
         </span>
         Alur Program PKL<br>
         terstruktur menuju
-        <span class="inline-block w-12 h-5 rounded-full bg-brand-500 align-middle mx-1"></span><br>
+        <span class="inline-block w-12 h-5 rounded-full bg-[#C8FF3E] align-middle mx-1"></span><br>
         kompetensi industri
     </h2>
 
@@ -374,7 +384,7 @@
 
         {{-- Right Editorial Copy + 2 Mini Feature Columns --}}
         <div class="lg:col-span-7 lg:pl-6">
-            <span class="inline-block px-3 py-1 rounded-full border border-slate-200 text-[11px] font-semibold text-ink-500 mb-4">
+            <span class="inline-block px-3 py-1 rounded-full bg-[#C8FF3E] text-[11px] font-extrabold text-[#121316] mb-4">
                 Teruji Industri
             </span>
             <h2 class="text-3xl sm:text-4xl font-semibold text-ink-950 leading-[1.15] gs-display">
@@ -445,13 +455,11 @@
         </div>
 
         {{-- Full-Width Visual Banner with Bottom-Left White Overlay Card --}}
-        <div class="relative rounded-[24px] overflow-hidden min-h-[340px] sm:min-h-[390px] flex items-end p-4 sm:p-6 bg-ink-950">
+        <div class="relative rounded-[24px] overflow-hidden min-h-[340px] sm:min-h-[390px] flex items-end p-4 sm:p-6 bg-[#121316]">
             <img src="https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1500&q=80"
                  alt="Ekosistem Kerja Griyasoft"
-                 class="absolute inset-0 w-full h-full object-cover opacity-75">
-            <div class="absolute inset-0 bg-gradient-to-t from-ink-950/75 via-ink-950/20 to-transparent"></div>
-
-            <div class="relative z-10 bg-white rounded-[22px] p-5 sm:p-6 max-w-sm shadow-xl">
+                 class="absolute inset-0 w-full h-full object-cover">
+            <div class="relative z-10 bg-white rounded-[22px] p-5 sm:p-6 max-w-sm border-2 border-[#C8FF3E]">
                 <div class="absolute -top-3 -right-3">
                     <x-ui.icon-arrow variant="brand" :href="route('login')" />
                 </div>
@@ -470,8 +478,9 @@
 </section>
 
 {{-- =====================================================================
-     6. "EXPLORE OUR PRODUCTS" 4-COLUMN BENTO GRID (1:1 AGRONE SECTION 6)
+     6. "EXPLORE OUR PRODUCTS" 4-COLUMN BENTO GRID (ONLY WHEN CONTENT EXISTS)
 ====================================================================== --}}
+@if (isset($dbProducts) && $dbProducts->isNotEmpty())
 <section id="produk" class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex flex-col justify-center gap-8">
     <div class="flex items-center justify-between gap-4">
         <h2 class="text-3xl sm:text-4xl font-semibold text-ink-950 gs-display">Explore Our Products</h2>
@@ -484,40 +493,31 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         @php
             $apkSub = 'GPS & Kamera Android' . (!empty($apkMeta['version']) ? ' · v' . $apkMeta['version'] : '');
-            if (isset($dbProducts) && $dbProducts->isNotEmpty()) {
-                $defaultProdImgs = [
-                    'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=600&q=80',
-                    'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80',
-                    'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80',
-                    'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=600&q=80',
-                ];
-                $products = $dbProducts->values()->map(fn ($p, $idx) => [
-                    'tag' => strtoupper($p->category ?: 'PRODUK'),
-                    'title' => $p->name,
-                    'sub' => $p->price > 0 ? 'Rp ' . number_format($p->price, 0, ',', '.') : ($p->category === 'APK' ? $apkSub : 'Gratis / Custom'),
-                    'active' => $idx === 0,
-                    'href' => route('products.public.show', $p),
-                    'download' => strtoupper($p->category ?? '') === 'APK',
-                    'img' => $p->image_url ?: $defaultProdImgs[$idx % count($defaultProdImgs)],
-                ])->all();
-            } else {
-                $products = [
-                    ['tag' => 'APK', 'title' => 'Absensi PKL Flutter', 'sub' => $apkSub, 'active' => true, 'href' => $apkUrl, 'download' => true, 'img' => 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=600&q=80'],
-                    ['tag' => 'WEB', 'title' => 'Admin Command Center', 'sub' => 'Dashboard Laravel 13', 'active' => false, 'href' => route('products.public.index'), 'download' => false, 'img' => 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80'],
-                    ['tag' => 'API', 'title' => 'Griyasoft Sanctum API', 'sub' => 'REST API v1 Geofencing', 'active' => false, 'href' => route('products.public.index'), 'download' => false, 'img' => 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80'],
-                    ['tag' => 'REPORT', 'title' => 'Rekap & Export Otomatis', 'sub' => 'Cetak PDF & Excel CSV', 'active' => false, 'href' => route('products.public.index'), 'download' => false, 'img' => 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=600&q=80'],
-                ];
-            }
+            $defaultProdImgs = [
+                'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=600&q=80',
+                'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80',
+                'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80',
+                'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=600&q=80',
+            ];
+            $products = $dbProducts->values()->map(fn ($p, $idx) => [
+                'tag' => strtoupper($p->category ?: 'PRODUK'),
+                'title' => $p->name,
+                'sub' => $p->price > 0 ? 'Rp ' . number_format($p->price, 0, ',', '.') : ($p->category === 'APK' ? $apkSub : 'Gratis / Custom'),
+                'active' => $idx === 0,
+                'href' => route('products.public.show', $p),
+                'download' => strtoupper($p->category ?? '') === 'APK',
+                'img' => $p->image_url ?: $defaultProdImgs[$idx % count($defaultProdImgs)],
+            ])->all();
         @endphp
         @foreach ($products as $prod)
             <div class="group">
                 <a href="{{ $prod['href'] }}" class="block relative ag-surface rounded-[22px] p-4 aspect-square flex items-center justify-center overflow-hidden">
-                    <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-bold">
+                    <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold {{ $prod['download'] ? 'bg-[#C8FF3E] text-[#121316]' : 'bg-[#0A74FF] text-white' }}">
                         {{ $prod['tag'] }}
                     </span>
                     <img src="{{ $prod['img'] }}" alt="{{ $prod['title'] }}" class="w-full h-full object-cover rounded-2xl group-hover:scale-105 transition duration-500">
                     <span class="absolute bottom-3 right-3 w-9 h-9 rounded-full flex items-center justify-center {{ $prod['active'] ? 'bg-brand-600 text-white' : 'bg-white text-ink-950' }}">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
+                        <x-ui.icon name="arrow-up-right" class="w-4 h-4" strokeWidth="2.2" />
                     </span>
                 </a>
                 <div class="mt-3 flex items-center justify-between gap-2">
@@ -535,10 +535,98 @@
         @endforeach
     </div>
 </section>
+@endif
 
 {{-- =====================================================================
-     7. "NEWS & ARTICLES" + ALUMNI TESTIMONI (1:1 AGRONE SECTION 7)
+     6B. DOWNLOAD APK ANDROID SECTION (MATCHING EDITORIAL AGRONE STYLE)
 ====================================================================== --}}
+<section id="download" class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex items-center">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center w-full">
+        {{-- Left Editorial Visual Showcase (ag-surface like Section 3 & 4) --}}
+        <div class="lg:col-span-5">
+            <div class="ag-surface rounded-[32px] p-4 sm:p-5 relative">
+                <div class="overflow-hidden rounded-[24px] aspect-[4/4.3] bg-white relative">
+                    <img src="https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=900&q=80"
+                         alt="Aplikasi Griyasoft PKL Android"
+                         class="w-full h-full object-cover">
+                    <span class="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C8FF3E] text-[#121316] text-[10.5px] font-extrabold">
+                        <x-ui.icon name="download" class="w-3.5 h-3.5" strokeWidth="2.4" />
+                        <span>{{ !empty($apkMeta['version']) ? 'v' . $apkMeta['version'] : 'Latest APK' }}</span>
+                    </span>
+                </div>
+
+                {{-- Minimal Floating White Info Card (matching Section 5 overlay card) --}}
+                <div class="mt-3 bg-white rounded-[20px] p-4 flex items-center justify-between gap-3 border border-[#E2E8F0]">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-[#F2F6FC] p-1.5 flex items-center justify-center shrink-0 border border-[#E2E8F0]">
+                            <img src="{{ asset('images/logo-icon.png') }}" alt="Griyasoft PKL" class="w-full h-full object-contain">
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-[#121316] truncate">Griyasoft PKL</div>
+                            <div class="text-[11px] font-medium text-[#475569] truncate">Android 8.0+ · ARM &amp; ARM64 · Gratis</div>
+                        </div>
+                    </div>
+                    <x-ui.icon-arrow variant="brand" :href="$apkUrl" class="!w-9 !h-9 shrink-0" />
+                </div>
+            </div>
+        </div>
+
+        {{-- Right Editorial Copy + Minimal Feature Grid (identical rhythm to Section 4) --}}
+        <div class="lg:col-span-7 lg:pl-8">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C8FF3E] text-[11px] font-bold tracking-[0.02em] text-[#121316] mb-5">
+                <x-ui.icon name="sparkle" class="w-3 h-3" />
+                <span>Aplikasi Android</span>
+            </span>
+
+            <h2 class="text-3xl sm:text-[2.5rem] lg:text-[2.65rem] font-semibold text-[#121316] leading-[1.18] tracking-[-0.025em] gs-display max-w-xl">
+                Absensi PKL lebih praktis<br>langsung dari genggaman
+            </h2>
+
+            <p class="mt-4 text-[14.5px] text-[#475569] leading-[1.7] max-w-[31rem]">
+                Unduh aplikasi resmi Griyasoft PKL untuk absen masuk dan pulang dengan kamera live, validasi GPS kantor, jurnal harian, serta notifikasi real-time.
+            </p>
+
+            <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-8 pt-7 border-t border-[#E2E8F0]">
+                <div>
+                    <div class="w-9 h-9 rounded-xl bg-[#0A74FF] text-[#C8FF3E] flex items-center justify-center mb-3.5">
+                        <x-ui.icon name="map-pin" class="w-4 h-4" strokeWidth="2.2" />
+                    </div>
+                    <h3 class="text-[14.5px] font-bold tracking-[-0.01em] text-[#121316]">GPS Geofencing &amp; Kamera</h3>
+                    <p class="mt-1.5 text-[13px] text-[#475569] leading-[1.6] max-w-[16rem]">Validasi lokasi akurat anti fake GPS dengan foto selfie langsung dari perangkat.</p>
+                </div>
+
+                <div>
+                    <div class="w-9 h-9 rounded-xl bg-[#121316] text-[#C8FF3E] flex items-center justify-center mb-3.5">
+                        <x-ui.icon name="bell" class="w-4 h-4" strokeWidth="2.2" />
+                    </div>
+                    <h3 class="text-[14.5px] font-bold tracking-[-0.01em] text-[#121316]">Notifikasi &amp; Auto Update</h3>
+                    <p class="mt-1.5 text-[13px] text-[#475569] leading-[1.6] max-w-[16rem]">Pengingat absen, jurnal, dan status akun terhubung ke pembaruan otomatis.</p>
+                </div>
+            </div>
+
+            <div class="mt-9 flex flex-wrap items-center gap-3">
+                <a href="{{ $apkUrl }}" download
+                   class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-white text-[12.5px] font-bold tracking-[0.01em] transition">
+                    <x-ui.icon name="download" class="w-4 h-4 text-[#C8FF3E]" strokeWidth="2.3" />
+                    <span>Download APK Android</span>
+                    @if (!empty($apkMeta['version']))
+                        <span class="ml-0.5 px-2 py-0.5 rounded-full bg-[#C8FF3E] text-[#121316] text-[10px] font-extrabold gs-tabular">v{{ $apkMeta['version'] }}</span>
+                    @endif
+                </a>
+                <a href="{{ route('register') }}"
+                   class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#F2F6FC] hover:bg-[#C8FF3E] border border-[#CBD5E1] hover:border-[#C8FF3E] text-[#121316] text-[12.5px] font-bold transition">
+                    <span>Daftar Akun PKL</span>
+                    <x-ui.icon name="arrow-right" class="w-3.5 h-3.5" strokeWidth="2.2" />
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- =====================================================================
+     7. "NEWS & ARTICLES" + ALUMNI TESTIMONI (ONLY WHEN CONTENT EXISTS)
+====================================================================== --}}
+@if (isset($dbArticles) && $dbArticles->isNotEmpty())
 <section id="berita" class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 flex flex-col justify-center gap-10">
     <div class="flex items-end justify-between gap-4">
         <h2 class="text-3xl sm:text-4xl font-semibold text-ink-950 gs-display">News & Articles</h2>
@@ -550,33 +638,25 @@
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         @php
-            if (isset($dbArticles) && $dbArticles->isNotEmpty()) {
-                $defaultArtImgs = [
-                    'https://images.unsplash.com/photo-1526498460520-4c246339dccb?auto=format&fit=crop&w=700&q=80',
-                    'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=700&q=80',
-                    'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=700&q=80',
-                ];
-                $articles = $dbArticles->values()->map(fn ($a, $idx) => [
-                    'title' => $a->title,
-                    'tag' => $a->category ?: 'Berita',
-                    'active' => $idx === 0,
-                    'href' => route('articles.public.show', $a->slug ?: $a->id),
-                    'img' => $a->image_url ?: $defaultArtImgs[$idx % count($defaultArtImgs)],
-                ])->all();
-            } else {
-                $articles = [
-                    ['title' => 'Peluncuran Aplikasi Absensi PKL Mobile dengan Validasi Radius GPS', 'tag' => 'Produk', 'active' => true, 'href' => route('articles.public.index'), 'img' => 'https://images.unsplash.com/photo-1526498460520-4c246339dccb?auto=format&fit=crop&w=700&q=80'],
-                    ['title' => 'Penyambutan Peserta PKL SMKN Partner Gelombang Baru 2026', 'tag' => 'Kegiatan', 'active' => false, 'href' => route('articles.public.index'), 'img' => 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=700&q=80'],
-                    ['title' => 'Bagaimana Kurikulum Proyek Nyata Mempercepat Kesiapan Kerja Siswa', 'tag' => 'Alumni', 'active' => false, 'href' => route('articles.public.index'), 'img' => 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=700&q=80'],
-                ];
-            }
+            $defaultArtImgs = [
+                'https://images.unsplash.com/photo-1526498460520-4c246339dccb?auto=format&fit=crop&w=700&q=80',
+                'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=700&q=80',
+                'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=700&q=80',
+            ];
+            $articles = $dbArticles->values()->map(fn ($a, $idx) => [
+                'title' => $a->title,
+                'tag' => $a->category ?: 'Berita',
+                'active' => $idx === 0,
+                'href' => route('articles.public.show', $a->slug ?: $a->id),
+                'img' => $a->image_url ?: $defaultArtImgs[$idx % count($defaultArtImgs)],
+            ])->all();
         @endphp
         @foreach ($articles as $art)
             <article class="group">
                 <a href="{{ $art['href'] }}" class="block relative rounded-[22px] overflow-hidden aspect-[4/3] bg-surface-soft">
                     <img src="{{ $art['img'] }}" alt="{{ $art['title'] }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
                     <span class="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center {{ $art['active'] ? 'bg-brand-600 text-white' : 'bg-white text-ink-950' }}">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
+                        <x-ui.icon name="arrow-up-right" class="w-4 h-4" strokeWidth="2.2" />
                     </span>
                 </a>
                 <a href="{{ $art['href'] }}" class="block mt-4 text-sm sm:text-base font-bold text-ink-950 hover:text-brand-600 leading-snug transition">{{ $art['title'] }}</a>
@@ -589,12 +669,13 @@
         @endforeach
     </div>
 </section>
+@endif
 
 @if (isset($dbTestimonials) && $dbTestimonials->isNotEmpty())
 <section id="testimoni" class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
     <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
         <div>
-            <span class="inline-block px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold mb-2">Kata Alumni</span>
+            <span class="inline-block px-3 py-1 rounded-full bg-[#C8FF3E] text-[#121316] text-[11px] font-extrabold mb-2">Kata Alumni</span>
             <h2 class="text-2xl sm:text-4xl font-semibold gs-display text-ink-950">Testimoni Peserta PKL</h2>
         </div>
     </div>
@@ -636,12 +717,12 @@
     <div class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10 -mb-24">
         <div class="ag-cta-bg rounded-[28px] px-6 sm:px-12 py-14 sm:py-16 text-center text-white shadow-2xl">
             <h2 class="text-2xl sm:text-4xl font-semibold gs-display leading-tight">
-                Siap Bergabung di Griyasoft<br>Ready, Steady, Go
+                Siap Bergabung di Griyasoft?<br>Daftar Program PKL Sekarang
             </h2>
             <form action="{{ route('login') }}" method="GET" class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-md mx-auto">
                 <input type="email" placeholder="Masukkan email sekolah / siswa..."
                        class="w-full sm:flex-1 px-5 py-2.5 rounded-full bg-white text-ink-950 text-xs outline-none placeholder:text-slate-400">
-                <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-full bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition shrink-0">
+                <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition shrink-0">
                     Mulai Sekarang
                 </button>
             </form>
@@ -651,7 +732,7 @@
     {{-- Deep Navy Footer --}}
     <footer class="bg-[#071A2F] text-white pt-36 overflow-hidden">
         <div class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-12 border-b border-white/10 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-12 border-b border-[#1E293B] text-xs">
                 <div>
                     <div class="flex items-center gap-2 mb-3">
                         <span class="w-7 h-7 rounded-full bg-white p-0.5 flex items-center justify-center overflow-hidden">
@@ -659,14 +740,9 @@
                         </span>
                         <span class="font-bold text-sm">Griyasoft</span>
                     </div>
-                    <p class="text-slate-400 leading-relaxed max-w-xs">
+                    <p class="text-[#CBD5E1] leading-relaxed max-w-xs">
                         Ekosistem Software House, Production House, dan Talent Hub PKL terintegrasi di Banjarnegara.
                     </p>
-                    <div class="mt-4 flex items-center gap-2">
-                        <a href="#home" class="w-7 h-7 rounded-full border border-white/20 hover:border-brand-400 flex items-center justify-center text-[10px]">IG</a>
-                        <a href="#home" class="w-7 h-7 rounded-full border border-white/20 hover:border-brand-400 flex items-center justify-center text-[10px]">GH</a>
-                        <a href="#home" class="w-7 h-7 rounded-full border border-white/20 hover:border-brand-400 flex items-center justify-center text-[10px]">IN</a>
-                    </div>
                 </div>
 
                 <div>
@@ -691,7 +767,7 @@
                 <div>
                     <h4 class="font-bold text-white mb-3">Produk Utama</h4>
                     <ul class="space-y-2 text-slate-400">
-                        <li><a href="{{ $apkUrl }}" download class="text-brand-400 hover:text-white font-semibold transition">Download APK Android</a></li>
+                        <li><a href="{{ $apkUrl }}" download class="text-[#C8FF3E] hover:text-white font-extrabold transition">Download APK Android</a></li>
                         <li><a href="#produk" class="hover:text-white transition">Absensi PKL Flutter</a></li>
                         <li><a href="#produk" class="hover:text-white transition">Griyasoft System V2</a></li>
                         <li><a href="#produk" class="hover:text-white transition">Sanctum Attendance API</a></li>
@@ -706,9 +782,10 @@
                 Griyasoft
             </div>
             <div class="absolute right-6 sm:right-14 bottom-8 sm:bottom-12">
-                <x-ui.button :href="route('login')" variant="primary" size="sm" :arrow="true">
-                    Portal Admin
-                </x-ui.button>
+                <a href="{{ route('login') }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
+                    <span>Portal Admin</span>
+                    <x-ui.icon name="arrow-right" class="w-3.5 h-3.5" strokeWidth="2.4" />
+                </a>
             </div>
         </div>
     </footer>
@@ -752,7 +829,7 @@
     (function () {
         const nav = document.getElementById('floating-navbar');
         const links = document.querySelectorAll('.nav-pill-link');
-        const sections = ['home', 'tentang', 'alur', 'why', 'produk', 'berita']
+        const sections = ['home', 'tentang', 'alur', 'why', 'produk', 'download', 'berita']
             .map(id => document.getElementById(id))
             .filter(Boolean);
 
@@ -783,9 +860,10 @@
 
             links.forEach(a => {
                 const active = a.dataset.nav === current;
-                a.classList.toggle('bg-brand-50', active);
-                a.classList.toggle('text-brand-700', active);
-                a.classList.toggle('hover:bg-slate-100', !active);
+                a.classList.toggle('bg-[#C8FF3E]', active);
+                a.classList.toggle('text-[#121316]', active);
+                a.classList.toggle('font-bold', active);
+                a.classList.toggle('hover:bg-[#F1F5F9]', !active);
             });
         }
 
