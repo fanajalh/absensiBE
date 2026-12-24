@@ -113,6 +113,46 @@ class StudentController extends Controller
         return redirect()->route('admin.students.index')->with('success', 'Data siswa PKL berhasil ditambahkan.');
     }
 
+    public function show(Student $student): View
+    {
+        $student->load(['user', 'school', 'major', 'mentor']);
+
+        $attendanceCounts = \App\Models\Attendance::query()
+            ->where('student_id', $student->id)
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $recentAttendances = \App\Models\Attendance::query()
+            ->where('student_id', $student->id)
+            ->latest('date')
+            ->latest('id')
+            ->take(5)
+            ->get();
+
+        $recentJournals = \App\Models\Journal::query()
+            ->where('student_id', $student->id)
+            ->latest('date')
+            ->latest('id')
+            ->take(5)
+            ->get();
+
+        $payments = StudentPayment::query()
+            ->where('student_id', $student->id)
+            ->orderByRaw('COALESCE(due_date, created_at) asc')
+            ->orderBy('id')
+            ->get();
+
+        $summary = [
+            'hadir' => (int) ($attendanceCounts['HADIR'] ?? 0),
+            'terlambat' => (int) ($attendanceCounts['TERLAMBAT'] ?? 0),
+            'izin_sakit' => (int) (($attendanceCounts['IZIN'] ?? 0) + ($attendanceCounts['SAKIT'] ?? 0)),
+            'unpaid_amount' => (int) $payments->whereIn('status', ['BELUM', 'PENDING', 'WAITING'])->sum('amount'),
+        ];
+
+        return view('admin.students.show', compact('student', 'summary', 'recentAttendances', 'recentJournals', 'payments'));
+    }
+
     public function edit(Student $student): View
     {
         $student->load('user');

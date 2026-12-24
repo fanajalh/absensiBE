@@ -65,7 +65,9 @@
                             <div class="flex items-center gap-3.5">
                                 <x-ui.avatar :user="$student->user" size="w-10 h-10" rounded="rounded-xl" />
                                 <div>
-                                    <div class="font-bold text-slate-900">{{ $student->user?->name }}</div>
+                                    <a href="{{ route('admin.students.show', $student) }}" class="font-bold text-slate-900 hover:text-[#0A74FF] transition">
+                                        {{ $student->user?->name }}
+                                    </a>
                                     <div class="text-xs text-slate-400">
                                         {{ $student->user?->email }}
                                         <span class="mx-1">·</span>
@@ -125,6 +127,11 @@
                                         </select>
                                         <button type="submit" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold shrink-0 transition cursor-pointer">Ubah</button>
                                     </form>
+                                    <a href="{{ route('admin.students.show', $student) }}"
+                                       title="Lihat detail lengkap siswa"
+                                       class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EAF2FF] hover:bg-[#0A74FF] text-[#0A74FF] hover:text-white text-[11px] font-bold transition shrink-0">
+                                        <span>Detail</span>
+                                    </a>
                                     <a href="{{ route('admin.attendances.student', $student) }}"
                                        title="Lihat riwayat absensi 1 bulan"
                                        class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0A74FF] hover:bg-[#005EE0] text-white text-[11px] font-bold transition shrink-0">
