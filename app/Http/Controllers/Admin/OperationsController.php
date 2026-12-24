@@ -322,8 +322,9 @@ class OperationsController extends Controller
         }
 
         $payment->load(['student.user', 'student.school', 'student.major']);
+        $displayAsLunas = $isAdmin || $payment->status === 'LUNAS';
 
-        return view('receipts.payment', compact('payment'));
+        return view('receipts.payment', compact('payment', 'displayAsLunas'));
     }
 
     public function destroyPayment(StudentPayment $payment): RedirectResponse

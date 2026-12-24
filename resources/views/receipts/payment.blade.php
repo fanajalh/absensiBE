@@ -27,6 +27,7 @@
     $invoiceNo = 'GS/PAY/' . $payment->id . '/' . $paidDate->format('Y');
     $student = $payment->student;
     $user = $student?->user;
+    $isLunasDisplay = (bool) ($displayAsLunas ?? ($payment->status === 'LUNAS'));
 @endphp
 
     {{-- Floating Action Bar (Hidden on Print) --}}
@@ -78,12 +79,12 @@
             </div>
             <div class="grid grid-cols-12 gap-3 items-baseline">
                 <div class="col-span-4 font-extrabold uppercase tracking-wide text-[#091A32]">STATUS</div>
-                @if ($payment->status === 'LUNAS')
+                @if ($isLunasDisplay)
                     <div class="col-span-8 font-extrabold text-[#1D4ED8]">LUNAS (Terverifikasi)</div>
                 @elseif ($payment->status === 'WAITING')
                     <div class="col-span-8 font-extrabold text-[#D97706]">MENUNGGU VERIFIKASI ADMIN</div>
                 @else
-                    <div class="col-span-8 font-extrabold text-[#E11D48]">BELUM LUNAS (Kwitansi Konfirmasi Awal)</div>
+                    <div class="col-span-8 font-extrabold text-[#E11D48]">BELUM LUNAS</div>
                 @endif
             </div>
         </div>
@@ -104,7 +105,7 @@
         {{-- Footer Note Left & Signature Right --}}
         <div class="mt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-8">
             <div class="text-[10.5px] text-slate-600 space-y-2 max-w-sm leading-relaxed">
-                @if ($payment->status === 'LUNAS')
+                @if ($isLunasDisplay)
                     <p>* Kwitansi ini adalah bukti pembayaran yang sah dan diterbitkan secara elektronik oleh sistem Griyasoft.</p>
                 @else
                     <p>* Dokumen ini merupakan kwitansi awal untuk konfirmasi pembayaran. Status akan diubah menjadi <strong>LUNAS</strong> setelah dana diverifikasi masuk oleh Admin Griyasoft.</p>
