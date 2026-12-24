@@ -414,15 +414,122 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
                 </button>
-                <form method="GET" action="{{ $isMentor ? route('mentor.students.index') : route('admin.students.index') }}" class="relative flex-1 min-w-0">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa PKL atau sekolah..."
-                           class="w-full pl-10 pr-4 sm:pr-14 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-medium text-ink-950 placeholder:text-slate-400 focus:border-brand-500 outline-none">
-                    <span class="hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500">
-                        <x-ui.icon name="command" class="w-2.5 h-2.5" />
-                        <span>F</span>
-                    </span>
-                </form>
+                <div id="gsGlobalSearchWrap" class="relative flex-1 min-w-0">
+                    <form method="GET" action="{{ $isMentor ? route('mentor.students.index') : route('admin.students.index') }}" class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input id="gsGlobalSearchInput" type="text" name="search" value="{{ request('search') }}" autocomplete="off"
+                               placeholder="Cari siswa, pembayaran, jurnal, izin..."
+                               class="w-full pl-10 pr-4 sm:pr-14 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-medium text-ink-950 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-[#0A74FF]/15 transition">
+                        <span class="hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500 pointer-events-none">
+                            <x-ui.icon name="command" class="w-2.5 h-2.5" />
+                            <span>K</span>
+                        </span>
+                    </form>
+                    <div id="gsGlobalSearchDropdown" class="hidden absolute left-0 right-0 mt-2 bg-white rounded-[22px] border border-[#E2E8F0] shadow-2xl overflow-hidden z-50 max-h-[70vh] overflow-y-auto">
+                        <div id="gsGlobalSearchBody" class="p-2 text-xs"></div>
+                    </div>
+                </div>
+                <script>
+                    (function () {
+                        const endpoint = @js($isMentor ? route('mentor.global-search') : route('admin.global-search'));
+                        const wrap = document.getElementById('gsGlobalSearchWrap');
+                        const input = document.getElementById('gsGlobalSearchInput');
+                        const dropdown = document.getElementById('gsGlobalSearchDropdown');
+                        const body = document.getElementById('gsGlobalSearchBody');
+                        if (!wrap || !input || !dropdown || !body) return;
+
+                        let timer = null;
+                        let abortCtrl = null;
+
+                        function esc(str) {
+                            return String(str ?? '').replace(/[&<>"']/g, (m) => ({
+                                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                            }[m]));
+                        }
+
+                        function closeDropdown() {
+                            dropdown.classList.add('hidden');
+                        }
+
+                        function renderGroups(groups, q) {
+                            if (!groups || !groups.length) {
+                                body.innerHTML = '<div class="px-4 py-6 text-center text-[#64748B] font-semibold">Tidak ada hasil untuk "<span class="text-[#121316]">' + esc(q) + '</span>".</div>';
+                                dropdown.classList.remove('hidden');
+                                return;
+                            }
+                            let html = '';
+                            groups.forEach((g) => {
+                                html += '<div class="px-3 pt-2.5 pb-1 text-[10px] font-black uppercase tracking-wider text-[#94A3B8]">' + esc(g.label) + '</div>';
+                                (g.items || []).forEach((item) => {
+                                    html += '<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl hover:bg-[#F8FAFC] transition">';
+                                    html += '<a href="' + esc(item.url) + '" class="min-w-0 flex-1 block">';
+                                    html += '<div class="font-extrabold text-[#121316] truncate">' + esc(item.title) + '</div>';
+                                    html += '<div class="text-[11px] font-medium text-[#64748B] truncate">' + esc(item.subtitle) + '</div>';
+                                    html += '</a>';
+                                    html += '<div class="flex items-center gap-1.5 shrink-0">';
+                                    if (item.secondary_url) {
+                                        html += '<a href="' + esc(item.secondary_url) + '" class="px-2 py-1 rounded-full bg-[#EFF6FF] hover:bg-[#0A74FF] text-[#0A74FF] hover:text-white text-[10px] font-extrabold transition">' + esc(item.secondary_label || 'Detail') + '</a>';
+                                    }
+                                    if (item.badge) {
+                                        html += '<span class="px-2 py-1 rounded-full bg-[#121316] text-[#C8FF3E] text-[9.5px] font-extrabold">' + esc(item.badge) + '</span>';
+                                    }
+                                    html += '</div></div>';
+                                });
+                            });
+                            body.innerHTML = html;
+                            dropdown.classList.remove('hidden');
+                        }
+
+                        async function doSearch(q) {
+                            if (q.length < 1) {
+                                closeDropdown();
+                                return;
+                            }
+                            if (abortCtrl) abortCtrl.abort();
+                            abortCtrl = new AbortController();
+                            body.innerHTML = '<div class="px-4 py-4 text-center text-[#64748B] font-semibold">Mencari...</div>';
+                            dropdown.classList.remove('hidden');
+                            try {
+                                const res = await fetch(endpoint + '?q=' + encodeURIComponent(q), {
+                                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                    signal: abortCtrl.signal,
+                                });
+                                if (!res.ok) throw new Error();
+                                const data = await res.json();
+                                renderGroups(data.groups || [], q);
+                            } catch (e) {
+                                if (e && e.name === 'AbortError') return;
+                                body.innerHTML = '<div class="px-4 py-4 text-center text-[#E11D48] font-semibold">Gagal memuat hasil pencarian.</div>';
+                            }
+                        }
+
+                        input.addEventListener('input', () => {
+                            clearTimeout(timer);
+                            const q = input.value.trim();
+                            if (!q) { closeDropdown(); return; }
+                            timer = setTimeout(() => doSearch(q), 200);
+                        });
+
+                        input.addEventListener('focus', () => {
+                            const q = input.value.trim();
+                            if (q.length >= 1) doSearch(q);
+                        });
+
+                        document.addEventListener('click', (e) => {
+                            if (!wrap.contains(e.target)) closeDropdown();
+                        });
+
+                        document.addEventListener('keydown', (e) => {
+                            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                                e.preventDefault();
+                                input.focus();
+                                input.select();
+                            } else if (e.key === 'Escape') {
+                                closeDropdown();
+                            }
+                        });
+                    })();
+                </script>
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">

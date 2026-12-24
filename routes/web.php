@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\MasterController;
 use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\StudentController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\Mentor\MentorPortalController;
 use App\Http\Controllers\Student\StudentPortalController;
@@ -44,6 +45,7 @@ Route::get('/private-files/{path}', function (string $path) {
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/global-search', [GlobalSearchController::class, 'admin'])->name('global-search');
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics');
 
     Route::get('/students', [StudentController::class, 'index'])->name('students.index');
@@ -171,6 +173,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
 Route::prefix('mentor')->name('mentor.')->middleware(['auth', 'mentor'])->group(function () {
     Route::get('/dashboard', [MentorPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('/global-search', [GlobalSearchController::class, 'mentor'])->name('global-search');
     Route::get('/students', [MentorPortalController::class, 'students'])->name('students.index');
     Route::get('/attendances', [MentorPortalController::class, 'attendances'])->name('attendances.index');
     Route::get('/leaves', [MentorPortalController::class, 'leaves'])->name('leaves.index');

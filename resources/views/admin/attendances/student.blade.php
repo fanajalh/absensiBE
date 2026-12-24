@@ -150,7 +150,7 @@
                                 {{ $date->day }}
                             </span>
                             @if ($att && ($att->check_in_photo_url || $att->check_out_photo_url || $att->attachment_url || in_array($att->status, ['HADIR', 'TERLAMBAT'], true)))
-                                <div class="inline-flex items-center gap-1 shrink-0">
+                                <div class="inline-flex items-center shrink-0">
                                     @if ($att->check_in_photo_url)
                                         <button type="button"
                                                 data-photo-url="{{ $att->check_in_photo_url }}"
@@ -158,11 +158,13 @@
                                                 data-photo-caption="{{ $student->user?->name ?? 'Siswa' }} · {{ $date->format('d/m/Y') }} ({{ $inText ?? '--:--' }} WIB)"
                                                 onclick="window.openGsPhotoModal('att-photo-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                                 title="Lihat foto absen masuk ({{ $inText ?? '' }})"
-                                                class="w-3.5 h-3.5 rounded-full {{ $att->status === 'TERLAMBAT' ? 'bg-[#D97706] hover:bg-[#B45309]' : 'bg-[#059669] hover:bg-[#047857]' }} ring-2 ring-white shadow-sm hover:scale-125 transition cursor-pointer"></button>
+                                                class="w-7 h-7 rounded-full overflow-hidden border-2 {{ $att->status === 'TERLAMBAT' ? 'border-[#D97706]' : 'border-[#059669]' }} bg-white shadow-sm hover:scale-110 transition cursor-pointer relative z-10">
+                                            <img src="{{ $att->check_in_photo_url }}" alt="Masuk" loading="lazy" class="w-full h-full object-cover object-top">
+                                        </button>
                                     @elseif ($att->status === 'TERLAMBAT')
-                                        <span class="w-2.5 h-2.5 rounded-full bg-[#D97706]" title="Terlambat (tanpa foto)"></span>
+                                        <span class="w-3 h-3 rounded-full bg-[#D97706]" title="Terlambat (tanpa foto)"></span>
                                     @elseif ($att->status === 'HADIR')
-                                        <span class="w-2.5 h-2.5 rounded-full bg-[#059669]" title="Hadir (tanpa foto)"></span>
+                                        <span class="w-3 h-3 rounded-full bg-[#059669]" title="Hadir (tanpa foto)"></span>
                                     @endif
 
                                     @if ($att->check_out_photo_url)
@@ -172,7 +174,9 @@
                                                 data-photo-caption="{{ $student->user?->name ?? 'Siswa' }} · {{ $date->format('d/m/Y') }} ({{ $outText ?? '--:--' }} WIB)"
                                                 onclick="window.openGsPhotoModal('att-photo-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                                 title="Lihat foto absen pulang ({{ $outText ?? '' }})"
-                                                class="w-3.5 h-3.5 rounded-full bg-[#0A74FF] hover:bg-[#005EE0] ring-2 ring-white shadow-sm hover:scale-125 transition cursor-pointer"></button>
+                                                class="w-7 h-7 rounded-full overflow-hidden border-2 border-[#0A74FF] bg-white shadow-sm hover:scale-110 hover:z-20 transition cursor-pointer {{ $att->check_in_photo_url ? '-ml-2' : '' }}">
+                                            <img src="{{ $att->check_out_photo_url }}" alt="Pulang" loading="lazy" class="w-full h-full object-cover object-top">
+                                        </button>
                                     @endif
 
                                     @if ($att->attachment_url && ! $att->check_in_photo_url)
@@ -216,11 +220,10 @@
             </div>
 
             <div class="mt-3 pt-3 border-t border-[#F1F5F9] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-semibold text-[#64748B]">
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#059669]"></span> Hadir (klik titik untuk foto masuk)</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0A74FF]"></span> Foto pulang</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span> Terlambat</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-[#0A74FF]"></span> Izin / Sakit</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-[#E11D48]"></span> Alpha</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border-2 border-[#059669] bg-white"></span> Preview Masuk (klik untuk perbesar)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border-2 border-[#0A74FF] bg-white"></span> Preview Pulang</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border-2 border-[#D97706] bg-white"></span> Terlambat</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#121316]"></span> Lampiran Izin / Sakit</span>
             </div>
         </div>
 
