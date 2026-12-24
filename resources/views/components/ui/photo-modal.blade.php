@@ -6,7 +6,7 @@
 <div id="{{ $id }}"
      data-gs-photo-modal
      onclick="if (event.target === this) window.closeGsPhotoModal('{{ $id }}');"
-     class="fixed inset-0 z-[9999] hidden items-center justify-center bg-[#0B0F17]/80 backdrop-blur-md p-4 sm:p-6">
+     class="fixed inset-0 z-[9999] hidden items-center justify-center bg-[#0B0F17]/75 p-4 sm:p-6">
     <div class="relative w-fit min-w-[300px] sm:min-w-[360px] max-w-[92vw] bg-[#121316] rounded-[26px] overflow-hidden shadow-2xl ring-1 ring-white/10">
         {{-- Compact Modal Header --}}
         <div class="flex items-center justify-between gap-4 px-4 py-3 bg-[#121316] border-b border-white/10">
