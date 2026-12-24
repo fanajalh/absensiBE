@@ -26,7 +26,7 @@ class CmsController extends Controller
         return view('admin.cms.apk', compact('apkRelease'));
     }
 
-    public function updateApk(Request $request): RedirectResponse
+    public function updateApk(Request $request): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $apkRelease = ApkRelease::query()->latest('id')->first();
         $validated = $request->validate([
@@ -82,7 +82,17 @@ class CmsController extends Controller
             Storage::disk('local')->delete($oldFilePath);
         }
 
-        return redirect()->route('admin.apk.index')->with('success', 'APK berhasil diterbitkan di website.');
+        $message = 'APK berhasil diterbitkan di website.';
+        if ($request->expectsJson()) {
+            $request->session()->flash('success', $message);
+
+            return response()->json([
+                'message' => $message,
+                'redirect' => route('admin.apk.index'),
+            ]);
+        }
+
+        return redirect()->route('admin.apk.index')->with('success', $message);
     }
 
     public function articles(): View
