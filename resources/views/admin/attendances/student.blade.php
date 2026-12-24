@@ -97,54 +97,98 @@
             </div>
         </div>
 
-        {{-- Mode Ringkas (Default): Kalender simple 3 kolom (TANGGAL | DATANG | PULANG) --}}
-        <div id="attSimpleWrap" class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-                <thead>
-                    <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-extrabold uppercase tracking-wider text-[#0A74FF]">
-                        <th class="py-3.5 px-6 w-1/3">Tanggal</th>
-                        <th class="py-3.5 px-6 w-1/3">Datang</th>
-                        <th class="py-3.5 px-6 w-1/3">Pulang</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#F1F5F9] text-[14px] font-semibold text-[#334155] gs-tabular">
-                    @foreach ($days as $day)
-                        @php
-                            $date = $day['date'];
-                            $att = $day['attendance'];
-                            $isWeekend = in_array($date->dayOfWeekIso, [1, 2], true);
-                            $isToday = $date->isToday();
-                            $rowClass = $isToday
-                                ? 'bg-[#EFF6FF]'
-                                : ($isWeekend && ! $att ? 'bg-[#F8FAFC]/80 text-[#94A3B8]' : 'hover:bg-[#F8FAFC]');
-                            $inText = $att?->check_in_at?->format('H:i');
-                            $outText = $att?->check_out_at?->format('H:i');
-                            $specialStatus = (! $inText && $att && in_array($att->status, ['IZIN', 'SAKIT', 'ALPHA'], true)) ? $att->status : null;
-                        @endphp
-                        <tr class="{{ $rowClass }} transition">
-                            <td class="py-3.5 px-6 {{ $isToday ? 'text-[#0A74FF] font-extrabold' : '' }}">
-                                {{ $date->format('d/m') }}
-                            </td>
-                            <td class="py-3.5 px-6">
-                                @if ($inText)
-                                    <span class="{{ $att->status === 'TERLAMBAT' ? 'text-[#D97706] font-bold' : '' }}">{{ $inText }}</span>
-                                @elseif ($specialStatus)
-                                    <span class="text-xs font-extrabold {{ $specialStatus === 'ALPHA' ? 'text-[#E11D48]' : 'text-[#0A74FF]' }}">{{ $specialStatus }}</span>
-                                @else
-                                    <span class="text-[#CBD5E1]">-</span>
-                                @endif
-                            </td>
-                            <td class="py-3.5 px-6">
-                                @if ($outText)
-                                    {{ $outText }}
-                                @else
-                                    <span class="text-[#CBD5E1]">-</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+        {{-- Mode Ringkas (Default): Kalender grid horizontal (Sen - Min ke kanan) --}}
+        <div id="attSimpleWrap" class="p-4 sm:p-5 overflow-x-auto">
+            @php
+                $leadingEmpty = max(0, $currentMonth->dayOfWeekIso - 1);
+                $totalCells = $leadingEmpty + $days->count();
+                $trailingEmpty = (7 - ($totalCells % 7)) % 7;
+                $dayHeaders = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+            @endphp
+
+            <div class="min-w-[600px]">
+            <div class="grid grid-cols-7 gap-2 mb-2">
+                @foreach ($dayHeaders as $idx => $dh)
+                    <div class="text-center text-[11px] font-extrabold uppercase tracking-wider py-1.5 rounded-xl {{ $idx < 2 ? 'text-[#94A3B8] bg-[#F8FAFC]' : 'text-[#0A74FF] bg-[#EFF6FF]' }}">
+                        {{ $dh }}
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="grid grid-cols-7 gap-2">
+                @for ($i = 0; $i < $leadingEmpty; $i++)
+                    <div class="min-h-[78px] rounded-2xl bg-[#F8FAFC]/50 border border-dashed border-[#E2E8F0]"></div>
+                @endfor
+
+                @foreach ($days as $day)
+                    @php
+                        $date = $day['date'];
+                        $att = $day['attendance'];
+                        $isWeekend = in_array($date->dayOfWeekIso, [1, 2], true);
+                        $isToday = $date->isToday();
+                        $inText = $att?->check_in_at?->format('H:i');
+                        $outText = $att?->check_out_at?->format('H:i');
+                        $specialStatus = (! $inText && $att && in_array($att->status, ['IZIN', 'SAKIT', 'ALPHA'], true)) ? $att->status : null;
+
+                        $cellCls = $isToday
+                            ? 'bg-[#EFF6FF] border-[#0A74FF] ring-1 ring-[#0A74FF]/30'
+                            : ($att
+                                ? ($att->status === 'TERLAMBAT'
+                                    ? 'bg-[#FFFBEB] border-[#FDE68A]'
+                                    : ($specialStatus === 'ALPHA'
+                                        ? 'bg-[#FFF1F2] border-[#FECDD3]'
+                                        : ($specialStatus
+                                            ? 'bg-[#EFF6FF] border-[#BFDBFE]'
+                                            : 'bg-white border-[#E2E8F0]')))
+                                : ($isWeekend
+                                    ? 'bg-[#F8FAFC] border-[#F1F5F9]'
+                                    : 'bg-white border-[#F1F5F9]'));
+                    @endphp
+                    <div class="min-h-[78px] sm:min-h-[86px] rounded-2xl border p-2 sm:p-2.5 flex flex-col justify-between {{ $cellCls }}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[12px] font-black gs-tabular {{ $isToday ? 'w-6 h-6 rounded-full bg-[#0A74FF] text-white inline-flex items-center justify-center' : ($isWeekend && ! $att ? 'text-[#94A3B8]' : 'text-[#121316]') }}">
+                                {{ $date->day }}
+                            </span>
+                            @if ($att && $att->status === 'TERLAMBAT')
+                                <span class="w-2 h-2 rounded-full bg-[#D97706] shrink-0" title="Terlambat"></span>
+                            @elseif ($att && $att->status === 'HADIR')
+                                <span class="w-2 h-2 rounded-full bg-[#059669] shrink-0" title="Hadir"></span>
+                            @endif
+                        </div>
+
+                        <div class="mt-1.5 space-y-0.5 gs-tabular">
+                            @if ($inText || $outText)
+                                <div class="text-[11px] sm:text-[12px] font-bold leading-tight {{ $att->status === 'TERLAMBAT' ? 'text-[#B45309]' : 'text-[#121316]' }}">
+                                    {{ $inText ?? '--:--' }}
+                                </div>
+                                <div class="text-[11px] sm:text-[12px] font-semibold leading-tight text-[#64748B]">
+                                    {{ $outText ?? '--:--' }}
+                                </div>
+                            @elseif ($specialStatus)
+                                <span class="inline-block px-1.5 py-0.5 rounded-md text-[9.5px] font-black {{ $specialStatus === 'ALPHA' ? 'bg-[#E11D48] text-white' : 'bg-[#0A74FF] text-white' }}">
+                                    {{ $specialStatus }}
+                                </span>
+                            @elseif ($isWeekend)
+                                <span class="text-[10px] font-semibold text-[#CBD5E1]">Libur</span>
+                            @else
+                                <span class="text-[11px] text-[#CBD5E1]">-</span>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+
+                @for ($i = 0; $i < $trailingEmpty; $i++)
+                    <div class="min-h-[78px] rounded-2xl bg-[#F8FAFC]/50 border border-dashed border-[#E2E8F0]"></div>
+                @endfor
+            </div>
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-[#F1F5F9] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-semibold text-[#64748B]">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#059669]"></span> Hadir (atas: datang, bawah: pulang)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#D97706]"></span> Terlambat</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-[#0A74FF]"></span> Izin / Sakit</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-[#E11D48]"></span> Alpha</span>
+            </div>
         </div>
 
         {{-- Mode Detail (Opsional): Foto selfie, jarak, status badge, & catatan --}}
