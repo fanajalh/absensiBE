@@ -11,10 +11,13 @@
             subtitle="Daftar SMK dan instansi mitra PKL yang tampil di formulir registrasi web & mobile"
         >
             <x-slot:actions>
-                <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#005EE0] text-white text-xs font-extrabold">
-                    <x-ui.icon name="school" class="w-4 h-4 text-[#C8FF3E]" />
-                    <span class="gs-tabular">{{ $schools->count() }} Sekolah</span>
-                </span>
+                <x-ui.excel-toolbar
+                    id="importSchoolsModal"
+                    title="Import Sekolah Partner"
+                    :export-url="route('admin.schools.export')"
+                    :import-url="route('admin.schools.import')"
+                    :columns="['Nama Sekolah', 'Alamat', 'PIC / Kontak', 'Telepon']"
+                />
                 <a href="{{ route('admin.schools.create') }}"
                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
                     <x-ui.icon name="plus" class="w-4 h-4" strokeWidth="2.4" />

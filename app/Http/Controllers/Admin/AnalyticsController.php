@@ -218,7 +218,6 @@ class AnalyticsController extends Controller
         $cashStats = [
             'masuk' => $cashIn,
             'keluar' => $cashOut,
-            'saldo' => $cashIn - $cashOut,
         ];
 
         $journalCount = Journal::query()

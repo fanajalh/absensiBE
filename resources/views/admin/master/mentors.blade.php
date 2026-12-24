@@ -11,10 +11,13 @@
             subtitle="Atur daftar mentor pembimbing lapangan dan pantau jumlah siswa bimbingan tiap divisi"
         >
             <x-slot:actions>
-                <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#005EE0] text-white text-xs font-extrabold">
-                    <x-ui.icon name="users" class="w-4 h-4 text-[#C8FF3E]" />
-                    <span class="gs-tabular">{{ $mentors->count() }} Mentor</span>
-                </span>
+                <x-ui.excel-toolbar
+                    id="importMentorsModal"
+                    title="Import Data Mentor"
+                    :export-url="route('admin.mentors.export')"
+                    :import-url="route('admin.mentors.import')"
+                    :columns="['Nama', 'Email', 'Telepon', 'Divisi', 'Password (Opsional)']"
+                />
                 <a href="{{ route('admin.mentors.create') }}"
                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
                     <x-ui.icon name="plus" class="w-4 h-4" strokeWidth="2.4" />

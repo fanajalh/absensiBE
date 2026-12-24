@@ -9,12 +9,14 @@ use App\Models\School;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use App\Support\SecurityHelper;
+use App\Support\SimpleExcel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MasterController extends Controller
 {
@@ -361,5 +363,203 @@ class MasterController extends Controller
         $user->delete();
 
         return back()->with('success', 'User berhasil dihapus.');
+    }
+
+    public function exportSchools(): StreamedResponse
+    {
+        $rows = School::query()->orderBy('name')->get()->map(fn (School $sc) => [
+            $sc->name,
+            $sc->address ?? '',
+            $sc->contact_person ?? '',
+            $sc->phone ?? '',
+        ])->all();
+
+        return SimpleExcel::download(
+            'master-sekolah-'.now()->format('Ymd').'.xlsx',
+            ['Nama Sekolah', 'Alamat', 'PIC / Kontak', 'Telepon'],
+            $rows,
+        );
+    }
+
+    public function importSchools(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:5120'],
+        ]);
+
+        try {
+            $rows = SimpleExcel::readRows($request->file('file'));
+        } catch (\Throwable $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        $created = 0;
+        $updated = 0;
+        foreach ($rows as $row) {
+            $name = trim($row[0] ?? '');
+            if ($name === '') {
+                continue;
+            }
+            $payload = [
+                'address' => trim($row[1] ?? '') ?: null,
+                'contact_person' => trim($row[2] ?? '') ?: null,
+                'phone' => trim($row[3] ?? '') ?: null,
+            ];
+            $existing = School::query()->whereRaw('LOWER(name) = ?', [strtolower($name)])->first();
+            if ($existing) {
+                $existing->update($payload);
+                $updated++;
+            } else {
+                School::query()->create(['name' => $name] + $payload);
+                $created++;
+            }
+        }
+
+        SecurityHelper::forgetRegisterOptions();
+        SecurityHelper::forgetLandingHome();
+
+        return back()->with('success', "Import sekolah selesai: {$created} baru ditambahkan, {$updated} diperbarui.");
+    }
+
+    public function exportMajors(): StreamedResponse
+    {
+        $rows = Major::query()->orderBy('name')->get()->map(fn (Major $mj) => [
+            $mj->name,
+            $mj->code ?? '',
+        ])->all();
+
+        return SimpleExcel::download(
+            'master-jurusan-'.now()->format('Ymd').'.xlsx',
+            ['Nama Jurusan', 'Kode'],
+            $rows,
+        );
+    }
+
+    public function importMajors(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:5120'],
+        ]);
+
+        try {
+            $rows = SimpleExcel::readRows($request->file('file'));
+        } catch (\Throwable $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        $created = 0;
+        $updated = 0;
+        foreach ($rows as $row) {
+            $name = trim($row[0] ?? '');
+            if ($name === '') {
+                continue;
+            }
+            $code = trim($row[1] ?? '') ?: null;
+            $existing = Major::query()->whereRaw('LOWER(name) = ?', [strtolower($name)])->first();
+            if ($existing) {
+                $existing->update(['code' => $code]);
+                $updated++;
+            } else {
+                Major::query()->create(['name' => $name, 'code' => $code]);
+                $created++;
+            }
+        }
+
+        SecurityHelper::forgetRegisterOptions();
+
+        return back()->with('success', "Import jurusan selesai: {$created} baru ditambahkan, {$updated} diperbarui.");
+    }
+
+    public function exportMentors(): StreamedResponse
+    {
+        $rows = Mentor::query()->orderBy('name')->get()->map(fn (Mentor $m) => [
+            $m->name,
+            $m->email,
+            $m->phone ?? '',
+            $m->division ?? '',
+            '',
+        ])->all();
+
+        return SimpleExcel::download(
+            'master-mentor-'.now()->format('Ymd').'.xlsx',
+            ['Nama', 'Email', 'Telepon', 'Divisi', 'Password (Opsional)'],
+            $rows,
+        );
+    }
+
+    public function importMentors(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:5120'],
+        ]);
+
+        try {
+            $rows = SimpleExcel::readRows($request->file('file'));
+        } catch (\Throwable $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+        foreach ($rows as $row) {
+            $name = trim($row[0] ?? '');
+            $email = strtolower(trim($row[1] ?? ''));
+            $phone = trim($row[2] ?? '') ?: null;
+            $division = trim($row[3] ?? '') ?: null;
+            $rawPass = trim($row[4] ?? '');
+
+            if ($name === '' || $email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $skipped++;
+                continue;
+            }
+
+            $existing = Mentor::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+            if ($existing) {
+                $existing->update([
+                    'name' => $name,
+                    'phone' => $phone,
+                    'division' => $division,
+                ]);
+                if ($existing->user) {
+                    $uPayload = ['name' => $name, 'phone' => $phone];
+                    if ($rawPass !== '' && strlen($rawPass) >= 8) {
+                        $uPayload['password'] = Hash::make($rawPass);
+                    }
+                    $existing->user->update($uPayload);
+                }
+                $updated++;
+                continue;
+            }
+
+            if (User::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+                $skipped++;
+                continue;
+            }
+
+            $password = ($rawPass !== '' && strlen($rawPass) >= 8) ? $rawPass : Str::password(12, symbols: false);
+            DB::transaction(function () use ($name, $email, $phone, $division, $password) {
+                $user = User::query()->create([
+                    'name' => $name,
+                    'email' => $email,
+                    'password' => Hash::make($password),
+                    'role' => 'mentor',
+                    'phone' => $phone,
+                ]);
+                Mentor::query()->create([
+                    'user_id' => $user->id,
+                    'name' => $name,
+                    'email' => $email,
+                    'phone' => $phone,
+                    'division' => $division,
+                    'is_active' => true,
+                ]);
+            });
+            $created++;
+        }
+
+        SecurityHelper::forgetLandingHome();
+
+        return back()->with('success', "Import mentor selesai: {$created} baru, {$updated} diperbarui, {$skipped} dilewati.");
     }
 }

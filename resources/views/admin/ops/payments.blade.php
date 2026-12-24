@@ -136,7 +136,7 @@
                                 <th class="py-3 px-4">Jatuh Tempo</th>
                                 <th class="py-3 px-4">Paket Tinggal</th>
                                 <th class="py-3 px-4">Nominal</th>
-                                <th class="py-3 px-4">Bukti Transfer</th>
+                                <th class="py-3 px-4">Bukti Kwitansi</th>
                                 <th class="py-3 px-4">Status</th>
                                 <th class="py-3 px-5 text-right">Aksi</th>
                             </tr>
@@ -184,7 +184,7 @@
                                     <td class="py-3.5 px-4 whitespace-nowrap">
                                         @if ($p->proof_url)
                                             <button type="button"
-                                                    data-photo-url="{{ $p->proof_url }}" data-photo-title="{{ $student->user?->name ?? 'Siswa' }} — {{ $p->title }}" data-photo-caption="Bukti Transfer · Rp {{ number_format($p->amount, 0, ',', '.') }}" onclick="window.openGsPhotoModal('proof-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
+                                                    data-photo-url="{{ $p->proof_url }}" data-photo-title="{{ $student->user?->name ?? 'Siswa' }} — {{ $p->title }}" data-photo-caption="Bukti Kwitansi · Rp {{ number_format($p->amount, 0, ',', '.') }}" onclick="window.openGsPhotoModal('proof-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-bold whitespace-nowrap transition cursor-pointer">
                                                 <x-ui.icon name="image" class="w-3.5 h-3.5 shrink-0" />
                                                 <span>Lihat Bukti</span>
@@ -258,5 +258,5 @@
         @endforelse
     </div>
 
-    <x-ui.photo-modal id="proof-modal" default-title="Bukti Transfer Siswa" />
+    <x-ui.photo-modal id="proof-modal" default-title="Bukti Kwitansi Siswa" />
 @endsection

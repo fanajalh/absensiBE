@@ -71,6 +71,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::patch('/journals/{journal}/review', [AttendanceController::class, 'reviewJournal'])->name('journals.review');
 
     Route::get('/mentors', [MasterController::class, 'mentors'])->name('mentors.index');
+    Route::get('/mentors/export', [MasterController::class, 'exportMentors'])->name('mentors.export');
+    Route::post('/mentors/import', [MasterController::class, 'importMentors'])->name('mentors.import');
     Route::get('/mentors/create', [MasterController::class, 'createMentor'])->name('mentors.create');
     Route::post('/mentors', [MasterController::class, 'storeMentor'])->name('mentors.store');
     Route::get('/mentors/{mentor}/edit', [MasterController::class, 'editMentor'])->name('mentors.edit');
@@ -78,6 +80,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::delete('/mentors/{mentor}', [MasterController::class, 'destroyMentor'])->name('mentors.destroy');
 
     Route::get('/schools', [MasterController::class, 'schools'])->name('schools.index');
+    Route::get('/schools/export', [MasterController::class, 'exportSchools'])->name('schools.export');
+    Route::post('/schools/import', [MasterController::class, 'importSchools'])->name('schools.import');
     Route::get('/schools/create', [MasterController::class, 'createSchool'])->name('schools.create');
     Route::post('/schools', [MasterController::class, 'storeSchool'])->name('schools.store');
     Route::get('/schools/{school}/edit', [MasterController::class, 'editSchool'])->name('schools.edit');
@@ -85,6 +89,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::delete('/schools/{school}', [MasterController::class, 'destroySchool'])->name('schools.destroy');
 
     Route::get('/majors', [MasterController::class, 'majors'])->name('majors.index');
+    Route::get('/majors/export', [MasterController::class, 'exportMajors'])->name('majors.export');
+    Route::post('/majors/import', [MasterController::class, 'importMajors'])->name('majors.import');
     Route::get('/majors/create', [MasterController::class, 'createMajor'])->name('majors.create');
     Route::post('/majors', [MasterController::class, 'storeMajor'])->name('majors.store');
     Route::get('/majors/{major}/edit', [MasterController::class, 'editMajor'])->name('majors.edit');
@@ -167,6 +173,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::delete('/cashbooks/{cashbook}', [OperationsController::class, 'destroyCashbook'])->name('cashbooks.destroy');
 
     Route::get('/alumni', [OperationsController::class, 'alumni'])->name('alumni.index');
+    Route::get('/alumni/export', [OperationsController::class, 'exportAlumni'])->name('alumni.export');
     Route::post('/alumni/graduate', [OperationsController::class, 'graduateStudent'])->name('alumni.graduate');
     Route::patch('/alumni/{student}/activate', [OperationsController::class, 'activateStudent'])->name('alumni.activate');
 });

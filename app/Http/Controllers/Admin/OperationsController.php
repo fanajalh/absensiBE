@@ -314,9 +314,10 @@ class OperationsController extends Controller
         }
     }
 
-    public function paymentReceipt(StudentPayment $payment): View
+    public function paymentReceipt(Request $request, StudentPayment $payment): View
     {
-        if ($payment->status !== 'LUNAS') {
+        $isAdmin = (bool) $request->user()?->isAdmin();
+        if (! $isAdmin && $payment->status !== 'LUNAS') {
             abort(403, 'Kwitansi hanya dapat dicetak setelah pembayaran diverifikasi LUNAS.');
         }
 
@@ -432,5 +433,31 @@ class OperationsController extends Controller
         SecurityHelper::forgetAdminCounts();
 
         return back()->with('success', ($student->user?->name ?? 'Alumni').' berhasil diaktifkan kembali menjadi Siswa PKL.');
+    }
+
+    public function exportAlumni(): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $rows = Student::query()
+            ->with(['user', 'school', 'major', 'mentor'])
+            ->where('status', 'COMPLETED')
+            ->latest('updated_at')
+            ->get()
+            ->map(fn (Student $al) => [
+                $al->user?->name ?? '-',
+                $al->user?->email ?? '-',
+                $al->school?->name ?? '-',
+                $al->major?->name ?? '-',
+                $al->start_date?->format('Y-m-d') ?? '-',
+                $al->end_date?->format('Y-m-d') ?? '-',
+                $al->mentor?->name ?? '-',
+                $al->is_boarding ? 'KOS' : 'PP',
+            ])
+            ->all();
+
+        return \App\Support\SimpleExcel::download(
+            'data-alumni-pkl-'.now()->format('Ymd').'.xlsx',
+            ['Nama', 'Email', 'Sekolah', 'Jurusan', 'Tanggal Mulai', 'Tanggal Selesai', 'Mentor', 'Paket'],
+            $rows,
+        );
     }
 }

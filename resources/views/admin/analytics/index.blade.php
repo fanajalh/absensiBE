@@ -11,7 +11,7 @@
                 <div>
                     <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Analitik Lengkap</h1>
                     <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">
-                        Performa kehadiran, distribusi siswa, beban mentor &amp; kas ({{ $startDate->format('d M Y') }} – {{ $endDate->format('d M Y') }})
+                        Performa kehadiran, distribusi siswa &amp; beban mentor ({{ $startDate->format('d M Y') }} – {{ $endDate->format('d M Y') }})
                     </p>
                 </div>
 
@@ -32,7 +32,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="rounded-[22px] bg-[#C8FF3E] p-4 text-[#121316] flex flex-col justify-between min-h-[126px]">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[11px] font-extrabold uppercase text-[#121316]">Tingkat Kehadiran</span>
@@ -54,23 +54,13 @@
                     </div>
                 </div>
 
-                <div class="rounded-[22px] bg-[#2183FF] p-4 text-white flex flex-col justify-between min-h-[126px]">
-                    <span class="text-[11px] font-extrabold uppercase text-[#EAF2FF]">Populasi Siswa PKL</span>
-                    <div class="mt-2">
-                        <div class="text-3xl font-black gs-tabular">{{ $totalStudents }}</div>
-                        <p class="text-[11px] text-[#EAF2FF] mt-1">
-                            <span class="font-extrabold text-[#C8FF3E]">{{ $approvedStudents }}</span> aktif · {{ $pendingStudents }} pending · {{ $completedStudents }} alumni
-                        </p>
-                    </div>
-                </div>
-
                 <div class="rounded-[22px] bg-[#121316] p-4 text-white flex flex-col justify-between min-h-[126px]">
-                    <span class="text-[11px] font-extrabold uppercase text-[#CBD5E1]">Saldo Kas Bersih</span>
+                    <span class="text-[11px] font-extrabold uppercase text-[#CBD5E1]">Populasi Siswa PKL</span>
                     <div class="mt-2">
-                        <div class="text-2xl font-black text-[#C8FF3E] gs-tabular">
-                            Rp {{ number_format($cashStats['saldo'], 0, ',', '.') }}
-                        </div>
-                        <p class="text-[11px] text-[#CBD5E1] mt-1">{{ $journalCount }} jurnal harian tercatat</p>
+                        <div class="text-3xl font-black text-[#C8FF3E] gs-tabular">{{ $totalStudents }}</div>
+                        <p class="text-[11px] text-[#CBD5E1] mt-1">
+                            <span class="font-extrabold text-white">{{ $approvedStudents }}</span> aktif · {{ $pendingStudents }} pending · {{ $completedStudents }} alumni
+                        </p>
                     </div>
                 </div>
             </div>

@@ -9,16 +9,22 @@
             <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Arsip siswa yang telah menyelesaikan program PKL (otomatis pindah saat tanggal selesai PKL lewat)</p>
         </div>
 
-        <form method="POST" action="{{ route('admin.alumni.graduate') }}" class="flex flex-wrap items-center gap-2">
-            @csrf
-            <select name="student_id" required class="px-4 py-2.5 rounded-full bg-white text-[#121316] text-xs font-semibold">
-                <option value="">Pilih siswa aktif untuk diluluskan</option>
-                @foreach ($activeStudents as $st)
-                    <option value="{{ $st->id }}">{{ $st->user?->name }} ({{ $st->school?->name ?? '-' }})</option>
-                @endforeach
-            </select>
-            <button type="submit" class="px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold cursor-pointer transition">Luluskan</button>
-        </form>
+        <div class="flex flex-wrap items-center gap-2">
+            <x-ui.excel-toolbar
+                id="exportAlumniModal"
+                :export-url="route('admin.alumni.export')"
+            />
+            <form method="POST" action="{{ route('admin.alumni.graduate') }}" class="flex flex-wrap items-center gap-2">
+                @csrf
+                <select name="student_id" required class="px-4 py-2.5 rounded-full bg-white text-[#121316] text-xs font-semibold">
+                    <option value="">Pilih siswa aktif untuk diluluskan</option>
+                    @foreach ($activeStudents as $st)
+                        <option value="{{ $st->id }}">{{ $st->user?->name }} ({{ $st->school?->name ?? '-' }})</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold cursor-pointer transition">Luluskan</button>
+            </form>
+        </div>
     </section>
 
     <div class="bg-white rounded-[26px] overflow-x-auto">
