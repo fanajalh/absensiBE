@@ -29,6 +29,7 @@ class StudentController extends Controller
 
         $query = Student::query()
             ->with(['user', 'school', 'major', 'mentor', 'todayAttendance'])
+            ->where('status', '!=', 'COMPLETED')
             ->latest();
 
         match ($tab) {

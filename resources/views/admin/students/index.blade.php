@@ -10,11 +10,18 @@
             <h2 class="text-2xl font-black tracking-tight">Data Siswa PKL</h2>
             <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">Kelola pendaftaran, status approval, mentor, dan kehadiran hari ini</p>
         </div>
-        <a href="{{ route('admin.students.create') }}"
-           class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
-            <x-ui.icon name="plus" class="w-4 h-4" strokeWidth="2.4" />
-            <span>Tambah Siswa</span>
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('admin.alumni.index') }}"
+               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#005EE0] hover:bg-[#004DB8] text-white text-xs font-extrabold transition">
+                <x-ui.icon name="school" class="w-4 h-4" strokeWidth="2.2" />
+                <span>Rekap Alumni</span>
+            </a>
+            <a href="{{ route('admin.students.create') }}"
+               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
+                <x-ui.icon name="plus" class="w-4 h-4" strokeWidth="2.4" />
+                <span>Tambah Siswa</span>
+            </a>
+        </div>
     </section>
 
     {{-- Tabs & Search --}}

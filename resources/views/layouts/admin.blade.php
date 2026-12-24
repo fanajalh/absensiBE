@@ -170,8 +170,8 @@
     $isMentor = $user?->isMentor() ?? false;
     $initial = strtoupper(substr($user?->name ?? 'A', 0, 1));
     $studentCount = $isMentor
-        ? \Illuminate\Support\Facades\Cache::remember('mentor:student_count:'.$user->id, 60, fn () => \App\Models\Student::query()->whereHas('mentor', fn ($q) => $q->where('user_id', $user->id)->orWhere('email', $user->email))->count())
-        : \Illuminate\Support\Facades\Cache::remember(\App\Support\SecurityHelper::ADMIN_STUDENT_COUNT_CACHE, 60, fn () => \App\Models\Student::query()->count());
+        ? \Illuminate\Support\Facades\Cache::remember('mentor:student_count:'.$user->id, 60, fn () => \App\Models\Student::query()->where('status', '!=', 'COMPLETED')->whereHas('mentor', fn ($q) => $q->where('user_id', $user->id)->orWhere('email', $user->email))->count())
+        : \Illuminate\Support\Facades\Cache::remember(\App\Support\SecurityHelper::ADMIN_STUDENT_COUNT_CACHE, 60, fn () => \App\Models\Student::query()->where('status', '!=', 'COMPLETED')->count());
 
     $unreadMessagesCount = $isMentor ? 0 : \App\Models\ContactMessage::query()->where('is_read', false)->count();
     $pendingStudentsCount = $isMentor ? 0 : \App\Models\Student::query()->where('status', 'PENDING')->count();
