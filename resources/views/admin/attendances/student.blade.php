@@ -140,7 +140,7 @@
                                     <div class="inline-flex items-center gap-1.5 flex-nowrap">
                                         @if ($att->check_in_photo_url)
                                             <button type="button"
-                                                    onclick="window.openGsPhotoModal('att-photo-modal', '{{ $att->check_in_photo_url }}', 'Foto Absen Masuk', '{{ e($student->user?->name ?? 'Siswa') }} · {{ $date->format('d/m/Y') }} ({{ $att->check_in_at?->format('H:i') }} WIB)')"
+                                                    data-photo-url="{{ $att->check_in_photo_url }}" data-photo-title="Foto Absen Masuk" data-photo-caption="{{ $student->user?->name ?? 'Siswa' }} · {{ $date->format('d/m/Y') }} ({{ $att->check_in_at?->format('H:i') }} WIB)" onclick="window.openGsPhotoModal('att-photo-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-[11px] font-bold transition cursor-pointer">
                                                 <x-ui.icon name="image" class="w-3 h-3" />
                                                 <span>Masuk</span>
@@ -153,7 +153,7 @@
 
                                         @if ($att->check_out_photo_url)
                                             <button type="button"
-                                                    onclick="window.openGsPhotoModal('att-photo-modal', '{{ $att->check_out_photo_url }}', 'Foto Absen Pulang', '{{ e($student->user?->name ?? 'Siswa') }} · {{ $date->format('d/m/Y') }} ({{ $att->check_out_at?->format('H:i') }} WIB)')"
+                                                    data-photo-url="{{ $att->check_out_photo_url }}" data-photo-title="Foto Absen Pulang" data-photo-caption="{{ $student->user?->name ?? 'Siswa' }} · {{ $date->format('d/m/Y') }} ({{ $att->check_out_at?->format('H:i') }} WIB)" onclick="window.openGsPhotoModal('att-photo-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold transition cursor-pointer">
                                                 <x-ui.icon name="image" class="w-3 h-3" />
                                                 <span>Pulang</span>
@@ -166,7 +166,7 @@
 
                                         @if ($att->attachment_url)
                                             <button type="button"
-                                                    onclick="window.openGsPhotoModal('att-photo-modal', '{{ $att->attachment_url }}', 'Lampiran {{ $att->status }}', '{{ e($student->user?->name ?? 'Siswa') }} · {{ $date->format('d/m/Y') }}')"
+                                                    data-photo-url="{{ $att->attachment_url }}" data-photo-title="Lampiran {{ $att->status }}" data-photo-caption="{{ $student->user?->name ?? 'Siswa' }} · {{ $date->format('d/m/Y') }}" onclick="window.openGsPhotoModal('att-photo-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#121316] hover:bg-[#1E293B] text-white text-[11px] font-bold transition cursor-pointer">
                                                 <x-ui.icon name="image" class="w-3 h-3" />
                                                 <span>Lampiran</span>

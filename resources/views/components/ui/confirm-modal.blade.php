@@ -110,7 +110,8 @@
             }
 
             // Upgrade all forms using native onsubmit="return confirm('...')" or data-confirm
-            document.querySelectorAll('form').forEach(function (form) {
+            function initializeConfirmForms() {
+            document.querySelectorAll('form:not([data-gs-confirm-msg])').forEach(function (form) {
                 let msg = form.getAttribute('data-confirm') || '';
                 const onsubmitAttr = form.getAttribute('onsubmit') || '';
                 if (!msg && onsubmitAttr.includes('confirm(')) {
@@ -135,6 +136,9 @@
                 });
             });
 
+            }
+            initializeConfirmForms();
+            document.addEventListener('gs:navigated', initializeConfirmForms);
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape') window.closeGsConfirmModal();
             });

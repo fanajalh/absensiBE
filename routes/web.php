@@ -12,12 +12,16 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\Mentor\MentorPortalController;
 use App\Http\Controllers\Student\StudentPortalController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::get('/', [LandingController::class, 'index'])->name('landing');
+Route::get('/download/apk', [LandingController::class, 'downloadApk'])->name('apk.download');
+Route::get('/download/apk/version.json', [LandingController::class, 'apkVersion'])->name('apk.version');
 Route::get('/produk', [LandingController::class, 'products'])->name('products.public.index');
 Route::get('/produk/{product}', [LandingController::class, 'showProduct'])->name('products.public.show');
 Route::get('/berita', [LandingController::class, 'articles'])->name('articles.public.index');
 Route::get('/berita/{slug}', [LandingController::class, 'showArticle'])->name('articles.public.show');
+Route::post('/contact', [LandingController::class, 'storeContact'])->middleware('throttle:10,1')->name('landing.contact');
 Route::get('/receipts/payments/{payment}', [OperationsController::class, 'paymentReceipt'])
     ->middleware('signed')
     ->name('payments.receipt.signed');
@@ -27,6 +31,16 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:au
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth-register')->name('register.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::get('/private-files/{path}', function (string $path) {
+    abort_if(str_contains($path, '..') || str_starts_with($path, '/'), 404);
+    abort_unless(Storage::disk('local')->exists($path), 404);
+
+    return Storage::disk('local')->response($path, null, [
+        'Cache-Control' => 'private, no-store, max-age=0',
+        'X-Content-Type-Options' => 'nosniff',
+        'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    ]);
+})->where('path', '.*')->middleware('signed')->name('private-files.show');
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -48,6 +62,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::get('/attendances', [AttendanceController::class, 'index'])->name('attendances.index');
     Route::get('/attendances/export', [AttendanceController::class, 'export'])->name('attendances.export');
     Route::get('/attendances/student/{student}', [AttendanceController::class, 'studentMonthly'])->name('attendances.student');
+    Route::get('/leaves', [AttendanceController::class, 'leaves'])->name('leaves.index');
+    Route::delete('/leaves/{attendance}', [AttendanceController::class, 'destroyLeave'])->name('leaves.destroy');
+    Route::get('/journals', [AttendanceController::class, 'journals'])->name('journals.index');
+    Route::patch('/journals/{journal}/review', [AttendanceController::class, 'reviewJournal'])->name('journals.review');
 
     Route::get('/mentors', [MasterController::class, 'mentors'])->name('mentors.index');
     Route::get('/mentors/create', [MasterController::class, 'createMentor'])->name('mentors.create');
@@ -81,6 +99,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::delete('/users/{user}', [MasterController::class, 'destroyUser'])->name('users.destroy');
 
     // CMS Modules
+    Route::get('/apk', [CmsController::class, 'apk'])->name('apk.index');
+    Route::post('/apk', [CmsController::class, 'updateApk'])->middleware('throttle:5,1')->name('apk.update');
     Route::get('/articles', [CmsController::class, 'articles'])->name('articles.index');
     Route::get('/articles/create', [CmsController::class, 'createArticle'])->name('articles.create');
     Route::post('/articles', [CmsController::class, 'storeArticle'])->name('articles.store');
@@ -114,6 +134,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::delete('/testimonials/{testimonial}', [CmsController::class, 'destroyTestimonial'])->name('testimonials.destroy');
 
     // Operations & Finance Modules
+    Route::get('/projects', [OperationsController::class, 'projects'])->name('projects.index');
+    Route::post('/projects', [OperationsController::class, 'storeProject'])->name('projects.store');
+    Route::patch('/projects/{project}/status', [OperationsController::class, 'updateProjectStatus'])->name('projects.status');
+    Route::delete('/projects/{project}', [OperationsController::class, 'destroyProject'])->name('projects.destroy');
     Route::get('/payments', [OperationsController::class, 'payments'])->name('payments.index');
     Route::post('/payments/generate', [OperationsController::class, 'generateMonthlyPayments'])->name('payments.generate');
     Route::get('/payments/create', [OperationsController::class, 'createPayment'])->name('payments.create');
@@ -141,6 +165,7 @@ Route::prefix('mentor')->name('mentor.')->middleware(['auth', 'mentor'])->group(
     Route::get('/dashboard', [MentorPortalController::class, 'dashboard'])->name('dashboard');
     Route::get('/students', [MentorPortalController::class, 'students'])->name('students.index');
     Route::get('/attendances', [MentorPortalController::class, 'attendances'])->name('attendances.index');
+    Route::get('/leaves', [MentorPortalController::class, 'leaves'])->name('leaves.index');
     Route::get('/journals', [MentorPortalController::class, 'journals'])->name('journals.index');
     Route::patch('/journals/{journal}/review', [MentorPortalController::class, 'reviewJournal'])->name('journals.review');
 });
@@ -152,15 +177,23 @@ Route::prefix('student')->name('student.')->middleware(['auth', 'student'])->gro
     Route::post('/check-out', [StudentPortalController::class, 'checkOut'])->name('check-out');
     Route::get('/leave', [StudentPortalController::class, 'leaveIndex'])->name('leave.index');
     Route::post('/leave', [StudentPortalController::class, 'leave'])->name('leave');
+    Route::put('/leave/{attendance}', [StudentPortalController::class, 'updateLeave'])->name('leave.update');
+    Route::delete('/leave/{attendance}', [StudentPortalController::class, 'destroyLeave'])->name('leave.destroy');
     Route::get('/attendances', [StudentPortalController::class, 'attendances'])->name('attendances');
     Route::get('/journals', [StudentPortalController::class, 'journals'])->name('journals');
+    Route::get('/projects', [StudentPortalController::class, 'projects'])->name('projects');
+    Route::post('/projects', [StudentPortalController::class, 'storeProject'])->name('projects.store');
     Route::post('/journals', [StudentPortalController::class, 'storeJournal'])->name('journals.store');
+    Route::put('/journals/{journal}', [StudentPortalController::class, 'updateJournal'])->name('journals.update');
+    Route::delete('/journals/{journal}', [StudentPortalController::class, 'destroyJournal'])->name('journals.destroy');
     Route::get('/payments', [StudentPortalController::class, 'payments'])->name('payments');
     Route::post('/payments/{payment}/proof', [StudentPortalController::class, 'uploadPaymentProof'])->name('payments.proof');
     Route::get('/payments/{payment}/receipt', [StudentPortalController::class, 'paymentReceipt'])->name('payments.receipt');
     Route::get('/profile', [StudentPortalController::class, 'profile'])->name('profile');
     Route::get('/biodata', [StudentPortalController::class, 'biodata'])->name('biodata');
+    Route::post('/avatar', [StudentPortalController::class, 'updateAvatar'])->name('avatar.update');
     Route::get('/guide', [StudentPortalController::class, 'guide'])->name('guide');
     Route::get('/testimonials', [StudentPortalController::class, 'testimonials'])->name('testimonials');
     Route::post('/testimonials', [StudentPortalController::class, 'storeTestimonial'])->name('testimonials.store');
+    Route::put('/testimonials/{testimonial}', [StudentPortalController::class, 'updateTestimonial'])->name('testimonials.update');
 });

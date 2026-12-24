@@ -145,7 +145,7 @@
                                     <td class="py-3.5 px-4 whitespace-nowrap">
                                         @if ($p->proof_url)
                                             <button type="button"
-                                                    onclick="window.openGsPhotoModal('proof-modal', '{{ $p->proof_url }}', '{{ e($student->user?->name ?? 'Siswa') }} — {{ e($p->title) }}', 'Bukti Transfer · Rp {{ number_format($p->amount, 0, ',', '.') }}')"
+                                                    data-photo-url="{{ $p->proof_url }}" data-photo-title="{{ $student->user?->name ?? 'Siswa' }} — {{ $p->title }}" data-photo-caption="Bukti Transfer · Rp {{ number_format($p->amount, 0, ',', '.') }}" onclick="window.openGsPhotoModal('proof-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-bold whitespace-nowrap transition cursor-pointer">
                                                 <x-ui.icon name="image" class="w-3.5 h-3.5 shrink-0" />
                                                 <span>Lihat Bukti</span>

@@ -128,6 +128,8 @@ class AuthController extends Controller
 
         $email = strtolower(trim($credentials['email']));
 
+        Student::autoGraduateExpired();
+
         $user = User::query()
             ->with(['mentor', 'student.school', 'student.major', 'student.mentor'])
             ->where('email', $email)

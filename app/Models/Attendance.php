@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PrivateFileUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -52,13 +53,25 @@ class Attendance extends Model
             return null;
         }
 
-        $relative = 'storage/'.ltrim($path, '/');
+        $path = self::privateStoragePath($path);
 
-        if (app()->runningInConsole() || ! request()) {
-            return asset($relative);
+        return PrivateFileUrl::forPath($path);
+    }
+
+    public static function privateStoragePath(string $path): string
+    {
+        return str_starts_with($path, 'private/') ? substr($path, strlen('private/')) : $path;
+    }
+
+    public static function deletePrivateFile(?string $path): void
+    {
+        if ($path && ! self::query()->where(function ($query) use ($path): void {
+            foreach (['check_in_photo', 'check_out_photo', 'attachment'] as $column) {
+                $query->orWhere($column, $path);
+            }
+        })->exists()) {
+            Storage::disk('local')->delete(self::privateStoragePath($path));
         }
-
-        return rtrim(request()->getSchemeAndHttpHost(), '/').'/'.$relative;
     }
 
     public function getCheckInPhotoUrlAttribute(): ?string

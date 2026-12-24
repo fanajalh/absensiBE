@@ -65,9 +65,9 @@
                     <span class="font-extrabold text-[#0F172A]">{{ $student->school?->name ?? '-' }}</span>
                 </div>
                 <div class="border-t border-[#E2E8F2]"></div>
-                <div class="flex items-center justify-between text-xs">
-                    <span class="text-[#475569] font-semibold">Program Keahlian</span>
-                    <span class="font-extrabold text-[#0F172A]">{{ $student->major?->name ?? '-' }}</span>
+                <div class="flex items-start justify-between gap-4 text-xs">
+                    <span class="text-[#475569] font-semibold shrink-0">Program Keahlian</span>
+                    <span class="font-extrabold text-[#0F172A] text-right">{{ $student->major?->name ?? '-' }}</span>
                 </div>
             </div>
 
@@ -75,7 +75,7 @@
                 <a href="{{ route('student.dashboard') }}" class="h-[50px] rounded-full bg-[#121316] text-[#C8FF3E] text-xs font-extrabold flex items-center justify-center">
                     Cek Status Lagi
                 </a>
-                <a href="{{ route('student.profile') }}" class="h-[50px] rounded-full bg-[#EAF2FF] text-[#0F172A] text-xs font-extrabold flex items-center justify-center">
+                <a href="{{ route('student.profile') }}" class="h-[50px] rounded-full bg-[#0A74FF] text-white text-xs font-extrabold flex items-center justify-center">
                     Buka Setting
                 </a>
             </div>
@@ -105,12 +105,12 @@
                     <button type="button" onclick="refreshDashboardGps()" id="headerGpsRefreshBtn"
                             class="w-[34px] h-[34px] rounded-full bg-[#2183FF] hover:bg-[#338DFF] flex items-center justify-center text-white cursor-pointer active:scale-95 transition"
                             title="Refresh GPS">
-                        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        <x-ui.icon name="refresh" class="w-[18px] h-[18px]" strokeWidth="2.2" />
                     </button>
                     <a href="{{ route('student.camera') }}"
                        class="w-[34px] h-[34px] rounded-full bg-[#2183FF] hover:bg-[#338DFF] flex items-center justify-center text-[#C8FF3E] active:scale-95 transition"
                        title="Lokasi & Kamera">
-                        <svg class="w-[18px] h-[18px]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z"/></svg>
+                        <x-ui.icon name="map-pin" class="w-[18px] h-[18px]" strokeWidth="2.2" />
                     </a>
                 </div>
             </div>
@@ -146,22 +146,23 @@
                 <a href="{{ route('student.camera') }}"
                    class="w-[42px] h-[42px] rounded-full bg-[#C8FF3E] text-[#121316] flex items-center justify-center shrink-0 active:scale-95 transition"
                    title="Cek Lokasi & Absen">
-                    <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2m10-10h-2M4 12H2m15.364-6.364l-1.414 1.414M8.05 15.95l-1.414 1.414m0-12.728l1.414 1.414m7.9 7.9l1.414 1.414"/><circle cx="12" cy="12" r="3"/></svg>
+                    <x-ui.icon name="sun-burst" class="w-[19px] h-[19px]" strokeWidth="2.2" />
                 </a>
                 @php
                     $quickPills = [
-                        ['route' => 'student.attendances', 'label' => 'Riwayat', 'icon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
-                        ['route' => 'student.journals', 'label' => 'Jurnal', 'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
-                        ['route' => 'student.leave.index', 'label' => 'Izin', 'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
-                        ['route' => 'student.payments', 'label' => 'Tagihan', 'icon' => 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z'],
-                        ['route' => 'student.profile', 'hash' => '#testimoni', 'label' => 'Testimoni', 'icon' => 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z'],
-                        ['route' => 'student.profile', 'label' => 'Profil', 'icon' => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'],
+                        ['route' => 'student.attendances', 'label' => 'Riwayat', 'icon' => 'bar-chart'],
+                        ['route' => 'student.journals', 'label' => 'Jurnal', 'icon' => 'book'],
+                        ['route' => 'student.projects', 'label' => 'Proyek', 'icon' => 'book'],
+                        ['route' => 'student.leave.index', 'label' => 'Izin', 'icon' => 'calendar'],
+                        ['route' => 'student.payments', 'label' => 'Tagihan', 'icon' => 'wallet'],
+                        ['route' => 'student.testimonials', 'label' => 'Testimoni', 'icon' => 'star'],
+                        ['route' => 'student.profile', 'label' => 'Profil', 'icon' => 'users'],
                     ];
                 @endphp
                 @foreach ($quickPills as $pill)
-                    <a href="{{ route($pill['route']) }}{{ $pill['hash'] ?? '' }}"
+                    <a href="{{ route($pill['route']) }}"
                        class="h-[42px] px-3.5 rounded-full bg-white hover:bg-[#EAF2FF] inline-flex items-center gap-1.5 text-[12px] font-bold text-[#121316] shrink-0 active:scale-95 transition">
-                        <svg class="w-[15px] h-[15px] text-[#0A74FF] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $pill['icon'] }}"/></svg>
+                        <x-ui.icon :name="$pill['icon']" class="w-[15px] h-[15px] text-[#0A74FF] shrink-0" strokeWidth="2.2" />
                         <span>{{ $pill['label'] }}</span>
                     </a>
                 @endforeach
@@ -191,7 +192,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
                             <div class="w-7 h-7 rounded-full bg-[#EAF2FF] text-[#0A74FF] flex items-center justify-center shrink-0">
-                                <svg class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5"/></svg>
+                                <x-ui.icon name="school" class="w-[15px] h-[15px]" strokeWidth="2.2" />
                             </div>
                             <span class="text-[12.5px] font-extrabold text-[#121316] truncate">{{ $schedule->name ?? 'Griyasoft HQ' }}</span>
                         </div>
@@ -232,7 +233,7 @@
                                 @if ($today?->check_in_photo_url)
                                     <img src="{{ $today->check_in_photo_url }}" alt="IN" class="w-full h-full object-cover">
                                 @else
-                                    <svg class="w-[18px] h-[18px] {{ $hasIn ? 'text-[#059669]' : 'text-[#475569]' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+                                    <x-ui.icon name="camera" class="w-[18px] h-[18px] {{ $hasIn ? 'text-[#059669]' : 'text-[#475569]' }}" strokeWidth="2" />
                                 @endif
                             </div>
                             <div class="min-w-0 flex-1">
@@ -263,7 +264,7 @@
                                 @if ($today?->check_out_photo_url)
                                     <img src="{{ $today->check_out_photo_url }}" alt="OUT" class="w-full h-full object-cover">
                                 @else
-                                    <svg class="w-[18px] h-[18px] {{ $hasOut ? 'text-[#0A74FF]' : 'text-[#475569]' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+                                    <x-ui.icon name="camera" class="w-[18px] h-[18px] {{ $hasOut ? 'text-[#0A74FF]' : 'text-[#475569]' }}" strokeWidth="2" />
                                 @endif
                             </div>
                             <div class="min-w-0 flex-1">
@@ -290,12 +291,12 @@
                             <span>Kamu sudah berstatus Alumni PKL. Akses absen ditutup, namun Riwayat, Jurnal, Tagihan &amp; Testimoni tetap bisa dibuka.</span>
                         </div>
                         <div class="h-[52px] w-full rounded-full bg-[#23262E] text-[#94A3B8] text-[14px] font-bold flex items-center justify-center gap-2">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            <x-ui.icon name="lock" class="w-5 h-5" strokeWidth="2.2" />
                             <span>Status Alumni · Absen Ditutup</span>
                         </div>
                     @elseif ($isDone || $isLeave)
                         <div class="h-[52px] w-full rounded-full bg-[#23262E] text-white text-[14px] font-bold flex items-center justify-center gap-2">
-                            <svg class="w-5 h-5 text-[#C8FF3E]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            <x-ui.icon name="check" class="w-5 h-5 text-[#C8FF3E]" strokeWidth="2.5" />
                             <span>{{ $isLeave ? 'Status Hari Ini: '.$today->status : 'Presensi Hari Ini Selesai' }}</span>
                         </div>
                     @else
@@ -303,7 +304,7 @@
                            class="h-[54px] w-full pl-5 pr-2 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-[14px] font-extrabold flex items-center justify-between active:scale-[0.98] transition">
                             <span>{{ $hasIn ? 'Absen Pulang Sekarang' : 'Absen Masuk Sekarang' }}</span>
                             <span class="w-[40px] h-[40px] rounded-full bg-[#C8FF3E] text-[#121316] flex items-center justify-center shrink-0">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+                                <x-ui.icon name="camera" class="w-5 h-5" strokeWidth="2.2" />
                             </span>
                         </a>
                     @endif
@@ -318,7 +319,7 @@
                        class="block p-[15px] rounded-[24px] bg-[#FFF1F2] active:scale-[0.98] transition">
                         <div class="flex items-center gap-3">
                             <div class="w-[42px] h-[42px] rounded-[13px] bg-[#E11D48] text-white flex items-center justify-center shrink-0">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
+                                <x-ui.icon name="wallet" class="w-5 h-5" strokeWidth="2.2" />
                             </div>
                             <div class="min-w-0 flex-1">
                                 <div class="text-[13.5px] font-extrabold text-[#E11D48]">Tagihan Belum Lunas</div>
@@ -339,7 +340,7 @@
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1">
                                 @if ($hasTodayJournal)
-                                    <svg class="w-[15px] h-[15px] text-[#059669] shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                    <x-ui.icon name="check" class="w-[15px] h-[15px] text-[#059669] shrink-0" strokeWidth="2.5" />
                                 @endif
                                 <span class="text-[13.5px] font-extrabold text-[#121316] truncate">
                                     {{ $hasTodayJournal ? 'Jurnal Hari Ini Tercatat' : 'Tulis Jurnal PKL Hari Ini' }}
@@ -348,13 +349,13 @@
                             <div class="text-[11.5px] text-[#475569] mt-0.5">{{ $journalsCount }} catatan logbook tersimpan</div>
                         </div>
                         <div class="w-9 h-9 rounded-full bg-[#121316] text-[#C8FF3E] flex items-center justify-center shrink-0">
-                            <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                            <x-ui.icon name="arrow-right" class="w-[18px] h-[18px]" strokeWidth="2.4" />
                         </div>
                     </div>
                 </a>
 
                 {{-- 6. TESTIMONIAL CARD WITH HUMAN CHARACTER SVG --}}
-                <a href="{{ route('student.profile') }}#testimoni"
+                <a href="{{ route('student.testimonials') }}"
                    class="block p-[14px] rounded-[24px] bg-white active:scale-[0.98] transition">
                     <div class="flex items-center gap-3">
                         <div class="w-[54px] h-[54px] p-[5px] rounded-[16px] bg-[#FFFBEB] shrink-0 flex items-center justify-center">
@@ -444,19 +445,24 @@
             if (ss) ss.textContent = String(now.getSeconds()).padStart(2, '0');
         }, 1000);
 
-        // Avatar localStorage sync
-        (function initAvatar() {
-            const saved = localStorage.getItem('griyasoft_student_avatar');
-            if (saved) {
-                document.querySelectorAll('[data-student-avatar]').forEach(img => img.src = saved);
-            }
-        })();
+        // Avatar DB sync (synced across Web, Admin, Mentor & Mobile)
         function openAvatarSheet() { document.getElementById('avatarSheetBackdrop').classList.remove('hidden'); }
         function closeAvatarSheet() { document.getElementById('avatarSheetBackdrop').classList.add('hidden'); }
-        function pickStudentAvatar(path) {
-            localStorage.setItem('griyasoft_student_avatar', path);
+        async function pickStudentAvatar(path) {
+            const preset = (path.split('/').pop() || '').replace('.svg', '');
             document.querySelectorAll('[data-student-avatar]').forEach(img => img.src = path);
             closeAvatarSheet();
+            try {
+                await fetch(@js(route('student.avatar.update')), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': @js(csrf_token()),
+                    },
+                    body: JSON.stringify({ preset }),
+                });
+            } catch (_) {}
         }
 
         // Photo Bottom Sheet

@@ -41,13 +41,31 @@
                     </span>
                 </div>
                 <p class="text-[13px] text-[#334155] leading-relaxed">{{ $item->notes ?: 'Tanpa catatan tambahan.' }}</p>
-                @if ($item->attachment_url)
+                <div class="pt-1 flex flex-wrap items-center gap-2">
+                    @if ($item->attachment_url)
+                        <button type="button"
+                                data-photo-url="{{ $item->attachment_url }}" data-photo-title="Lampiran {{ $item->status }}" data-photo-caption="{{ $item->date?->format('d M Y') }}" onclick="window.openGsPhotoModal('student-leave-photo', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-bold cursor-pointer transition">
+                            <x-ui.icon name="image" class="w-3.5 h-3.5" />
+                            <span>Lihat Lampiran</span>
+                        </button>
+                    @endif
                     <button type="button"
-                            onclick="window.openGsPhotoModal('student-leave-photo', '{{ $item->attachment_url }}', 'Lampiran {{ $item->status }}', '{{ $item->date?->format('d M Y') }}')"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-bold cursor-pointer transition">
-                        <span>Lihat Lampiran</span>
+                            onclick="openEditLeaveSheet({{ $item->id }}, @js($item->status), @js($item->date?->toDateString() ?? today()->toDateString()), @js($item->notes ?? ''))"
+                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-xs font-extrabold cursor-pointer transition">
+                        <x-ui.icon name="edit" class="w-3.5 h-3.5" strokeWidth="2.3" />
+                        <span>Edit</span>
                     </button>
-                @endif
+                    <form method="POST" action="{{ route('student.leave.destroy', $item) }}" onsubmit="return confirm('Hapus pengajuan izin/sakit ini?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit"
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold cursor-pointer transition">
+                            <x-ui.icon name="trash" class="w-3.5 h-3.5" strokeWidth="2.3" />
+                            <span>Hapus</span>
+                        </button>
+                    </form>
+                </div>
             </div>
         @empty
             <div class="bg-white rounded-[26px] p-8 text-center space-y-3">
@@ -78,8 +96,8 @@
         <div class="w-10 h-1 rounded-full bg-[#E2E8F2] mx-auto sm:hidden"></div>
         <div class="flex items-center justify-between gap-2">
             <div>
-                <h2 class="text-[17px] font-black text-[#121316]">Pengajuan Izin / Sakit</h2>
-                <p class="text-xs text-[#475569]">Laporkan jika berhalangan hadir hari ini.</p>
+                <h2 id="leaveSheetTitle" class="text-[17px] font-black text-[#121316]">Pengajuan Izin / Sakit</h2>
+                <p id="leaveSheetSub" class="text-xs text-[#475569]">Laporkan jika berhalangan hadir hari ini.</p>
             </div>
             <button type="button"
                     onclick="closeLeaveSheet()"
@@ -88,21 +106,44 @@
             </button>
         </div>
 
-        <form method="POST" action="{{ route('student.leave') }}" class="space-y-3 text-xs">
+        <form id="leaveForm" method="POST" action="{{ route('student.leave') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
             @csrf
+            <input type="hidden" name="_method" id="leaveFormMethod" value="POST">
             <div>
                 <label class="block text-[11px] font-bold text-[#475569] mb-1">Jenis Pengajuan *</label>
-                <select name="status" class="w-full px-4 py-3 rounded-2xl bg-[#F7F9FD] text-[13px] font-bold text-[#121316]">
+                <select id="leaveStatusInput" name="status" class="w-full px-4 py-3 rounded-2xl bg-[#F7F9FD] text-[13px] font-bold text-[#121316]">
                     <option value="IZIN">IZIN</option>
                     <option value="SAKIT">SAKIT</option>
                 </select>
             </div>
+            <div id="leaveRangeWrap" class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block text-[11px] font-bold text-[#475569] mb-1">Tanggal Mulai *</label>
+                    <input id="leaveStartInput" type="date" name="start_date" value="{{ today()->toDateString() }}" required
+                           class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F7F9FD] text-[12.5px] font-semibold text-[#121316]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-[#475569] mb-1">Tanggal Selesai *</label>
+                    <input id="leaveEndInput" type="date" name="end_date" value="{{ today()->toDateString() }}" required
+                           class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F7F9FD] text-[12.5px] font-semibold text-[#121316]">
+                </div>
+            </div>
+            <div id="leaveSingleDateWrap" class="hidden">
+                <label class="block text-[11px] font-bold text-[#475569] mb-1">Tanggal *</label>
+                <input id="leaveDateInput" type="date" name="date" value="{{ today()->toDateString() }}" disabled
+                       class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F7F9FD] text-[12.5px] font-semibold text-[#121316]">
+            </div>
             <div>
                 <label class="block text-[11px] font-bold text-[#475569] mb-1">Alasan *</label>
-                <textarea name="notes" rows="4" required placeholder="Tuliskan alasan izin atau sakit..."
+                <textarea id="leaveNotesInput" name="notes" rows="3" required placeholder="Tuliskan alasan izin atau sakit..."
                           class="w-full px-4 py-3 rounded-2xl bg-[#F7F9FD] text-[13px] font-medium text-[#121316] focus:outline-none focus:ring-2 focus:ring-[#0A74FF]"></textarea>
             </div>
-            <button type="submit" class="w-full h-[50px] rounded-full bg-[#121316] hover:bg-[#23262E] text-[#C8FF3E] text-[13.5px] font-extrabold cursor-pointer transition">
+            <div>
+                <label class="block text-[11px] font-bold text-[#475569] mb-1">Lampiran Surat Dokter / Bukti (Opsional)</label>
+                <input type="file" name="attachment" accept="image/*"
+                       class="w-full text-xs file:mr-3 file:py-2 file:px-3.5 file:rounded-full file:border-0 file:bg-[#121316] file:text-[#C8FF3E] file:font-bold">
+            </div>
+            <button id="leaveSubmitBtn" type="submit" class="w-full h-[50px] rounded-full bg-[#121316] hover:bg-[#23262E] text-[#C8FF3E] text-[13.5px] font-extrabold cursor-pointer transition">
                 Kirim Pengajuan
             </button>
         </form>
@@ -110,7 +151,45 @@
 </div>
 
 <script>
+    const leaveStoreUrl = @js(route('student.leave'));
+    const leaveUpdateTpl = @js(route('student.leave.update', ['attendance' => '__ID__']));
+    const leaveToday = @js(today()->toDateString());
+
     function openLeaveSheet() {
+        document.getElementById('leaveForm').action = leaveStoreUrl;
+        document.getElementById('leaveFormMethod').value = 'POST';
+        document.getElementById('leaveSheetTitle').textContent = 'Pengajuan Izin / Sakit';
+        document.getElementById('leaveSheetSub').textContent = 'Laporkan jika berhalangan hadir hari ini.';
+        document.getElementById('leaveSubmitBtn').textContent = 'Kirim Pengajuan';
+        const statusSelect = document.getElementById('leaveStatusInput');
+        statusSelect.value = 'IZIN';
+        statusSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('leaveStartInput').value = leaveToday;
+        document.getElementById('leaveEndInput').value = leaveToday;
+        document.getElementById('leaveStartInput').disabled = false;
+        document.getElementById('leaveEndInput').disabled = false;
+        document.getElementById('leaveRangeWrap').classList.remove('hidden');
+        document.getElementById('leaveSingleDateWrap').classList.add('hidden');
+        document.getElementById('leaveDateInput').disabled = true;
+        document.getElementById('leaveNotesInput').value = '';
+        document.getElementById('leaveFormSheet').classList.remove('hidden');
+    }
+    function openEditLeaveSheet(id, status, date, notes) {
+        document.getElementById('leaveForm').action = leaveUpdateTpl.replace('__ID__', id);
+        document.getElementById('leaveFormMethod').value = 'PUT';
+        document.getElementById('leaveSheetTitle').textContent = 'Edit Pengajuan Izin / Sakit';
+        document.getElementById('leaveSheetSub').textContent = 'Perbarui jenis, tanggal, atau alasan pengajuan.';
+        document.getElementById('leaveSubmitBtn').textContent = 'Simpan Perubahan';
+        const statusSelect = document.getElementById('leaveStatusInput');
+        statusSelect.value = status;
+        statusSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('leaveRangeWrap').classList.add('hidden');
+        document.getElementById('leaveStartInput').disabled = true;
+        document.getElementById('leaveEndInput').disabled = true;
+        document.getElementById('leaveSingleDateWrap').classList.remove('hidden');
+        document.getElementById('leaveDateInput').disabled = false;
+        document.getElementById('leaveDateInput').value = date;
+        document.getElementById('leaveNotesInput').value = notes;
         document.getElementById('leaveFormSheet').classList.remove('hidden');
     }
     function closeLeaveSheet() {

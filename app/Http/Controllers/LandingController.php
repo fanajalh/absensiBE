@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ApkRelease;
 use App\Models\Article;
 use App\Models\Attendance;
 use App\Models\Mentor;
@@ -10,35 +11,65 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\Testimonial;
 use App\Support\SecurityHelper;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LandingController extends Controller
 {
-    private const APK_REPO = 'fanajalh/absensimobile';
-
     private function getApkData(): array
     {
-        $apkUrl = 'https://github.com/'.self::APK_REPO.'/releases/latest/download/griyasoft-pkl.apk';
-        $apkMeta = Cache::remember('griyasoft_apk_meta', now()->addMinutes(10), function () {
-            try {
-                $res = Http::timeout(2)
-                    ->acceptJson()
-                    ->get('https://github.com/'.self::APK_REPO.'/releases/latest/download/version.json');
+        $release = ApkRelease::query()->latest('id')->first();
+        if (! $release) {
+            return [null, null];
+        }
 
-                if ($res->successful() && is_array($res->json())) {
-                    return $res->json();
-                }
-            } catch (\Throwable) {
-                // Fallback gracefully when GitHub is unreachable
-            }
-
-            return null;
-        });
+        $apkUrl = route('apk.download');
+        $apkMeta = [
+            'version' => $release->version,
+            'build_number' => $release->build_number,
+            'apk_size_bytes' => $release->file_size,
+            'apk_size_mb' => number_format($release->file_size / 1048576, 1, '.', ''),
+            'sha256' => $release->sha256,
+            'release_notes' => $release->release_notes,
+            'updated_at' => $release->released_at?->toIso8601String(),
+        ];
 
         return [$apkUrl, $apkMeta];
+    }
+
+    public function downloadApk(): StreamedResponse
+    {
+        $release = ApkRelease::query()->latest('id')->firstOrFail();
+        abort_unless(Storage::disk('local')->exists($release->file_path), 404);
+
+        return Storage::disk('local')->download($release->file_path, 'griyasoft-pkl.apk', [
+            'Content-Type' => 'application/vnd.android.package-archive',
+            'Cache-Control' => 'public, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function apkVersion(): JsonResponse
+    {
+        $release = ApkRelease::query()->latest('id')->firstOrFail();
+
+        return response()->json([
+            'app_name' => 'Griyasoft PKL',
+            'application_id' => 'id.griyasoft.griyasoft_absensi',
+            'version' => $release->version,
+            'build_number' => $release->build_number,
+            'download_url' => route('apk.download'),
+            'apk_filename' => 'griyasoft-pkl.apk',
+            'apk_size_bytes' => $release->file_size,
+            'apk_size_mb' => number_format($release->file_size / 1048576, 1, '.', ''),
+            'sha256' => $release->sha256,
+            'release_notes' => $release->release_notes,
+            'updated_at' => $release->released_at?->toIso8601String(),
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function index(): View
@@ -121,6 +152,7 @@ class LandingController extends Controller
     {
         $category = $request->string('category')->trim()->toString();
         $search = $request->string('search')->trim()->toString();
+        [$apkUrl] = $this->getApkData();
 
         $categories = Article::query()
             ->where('is_published', true)
@@ -137,11 +169,12 @@ class LandingController extends Controller
             ->paginate(9)
             ->withQueryString();
 
-        return view('landing.articles.index', compact('articles', 'categories', 'category', 'search'));
+        return view('landing.articles.index', compact('articles', 'categories', 'category', 'search', 'apkUrl'));
     }
 
     public function showArticle(string $slug): View
     {
+        [$apkUrl] = $this->getApkData();
         $article = Article::query()
             ->where('is_published', true)
             ->where(function ($q) use ($slug) {
@@ -160,6 +193,26 @@ class LandingController extends Controller
             ->take(3)
             ->get();
 
-        return view('landing.articles.show', compact('article', 'related'));
+        return view('landing.articles.show', compact('article', 'related', 'apkUrl'));
+    }
+
+    public function storeContact(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:160'],
+            'subject' => ['nullable', 'string', 'max:160'],
+            'message' => ['required', 'string', 'max:2000'],
+        ]);
+
+        \App\Models\ContactMessage::query()->create([
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'subject' => trim((string) ($validated['subject'] ?? '')) ?: 'Pertanyaan Program PKL',
+            'message' => trim($validated['message']),
+            'is_read' => false,
+        ]);
+
+        return redirect()->to(route('landing').'#kontak')->with('contact_success', 'Pesan Anda berhasil dikirim! Tim Griyasoft akan segera menghubungi Anda.');
     }
 }

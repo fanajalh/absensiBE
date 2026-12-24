@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\PrivateFileUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class Project extends Model
 {
@@ -32,6 +34,18 @@ class Project extends Model
 
     public function getFileUrlAttribute(): ?string
     {
-        return $this->file_path ? asset('storage/'.$this->file_path) : null;
+        if (! $this->file_path) {
+            return null;
+        }
+        $path = Attendance::privateStoragePath($this->file_path);
+
+        return PrivateFileUrl::forPath($path);
+    }
+
+    public static function deletePrivateFile(?string $path): void
+    {
+        if ($path && ! self::query()->where('file_path', $path)->exists()) {
+            Storage::disk('local')->delete(Attendance::privateStoragePath($path));
+        }
     }
 }

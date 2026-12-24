@@ -48,7 +48,7 @@
                 <div class="flex items-center gap-3 min-w-0">
                     <div class="flex items-center shrink-0">
                         @if ($row->check_in_photo_url)
-                            <button type="button" onclick="window.openGsPhotoModal('hist-photo-modal', '{{ e($row->check_in_photo_url) }}', 'Foto Absen Masuk', '{{ $row->date?->format('d/m/Y') }} · {{ $row->check_in_at?->format('H:i') }} WIB')"
+                            <button type="button" data-photo-url="{{ $row->check_in_photo_url }}" data-photo-title="Foto Absen Masuk" data-photo-caption="{{ $row->date?->format('d/m/Y') }} · {{ $row->check_in_at?->format('H:i') }} WIB" onclick="window.openGsPhotoModal('hist-photo-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                     class="w-11 h-11 rounded-[14px] overflow-hidden border-2 border-[#059669] cursor-pointer">
                                 <img src="{{ $row->check_in_photo_url }}" alt="IN" class="w-full h-full object-cover">
                             </button>
@@ -57,7 +57,7 @@
                         @endif
 
                         @if ($row->check_out_photo_url)
-                            <button type="button" onclick="window.openGsPhotoModal('hist-photo-modal', '{{ e($row->check_out_photo_url) }}', 'Foto Absen Pulang', '{{ $row->date?->format('d/m/Y') }} · {{ $row->check_out_at?->format('H:i') }} WIB')"
+                            <button type="button" data-photo-url="{{ $row->check_out_photo_url }}" data-photo-title="Foto Absen Pulang" data-photo-caption="{{ $row->date?->format('d/m/Y') }} · {{ $row->check_out_at?->format('H:i') }} WIB" onclick="window.openGsPhotoModal('hist-photo-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                     class="w-11 h-11 rounded-[14px] overflow-hidden border-2 border-[#0A74FF] -ml-3 cursor-pointer">
                                 <img src="{{ $row->check_out_photo_url }}" alt="OUT" class="w-full h-full object-cover">
                             </button>

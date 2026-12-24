@@ -68,25 +68,23 @@
                     </div>
                 @else
                     <div class="pt-3 border-t border-[#E2E8F2] space-y-2.5">
-                        <div class="flex items-center gap-2">
-                            <a href="{{ route('student.payments.receipt', $payment) }}" target="_blank"
-                               class="flex-1 h-[42px] rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
-                                <x-ui.icon name="printer" class="w-4 h-4" />
-                                <span>Cetak Kwitansi</span>
-                            </a>
-                            @if ($payment->proof_url)
-                                <button type="button"
-                                        onclick="window.openGsPhotoModal('student-proof-modal', '{{ $payment->proof_url }}', 'Bukti Pembayaran', '{{ e($payment->title) }}')"
-                                        class="h-[42px] px-4 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-xs font-extrabold cursor-pointer transition">
-                                    Lihat Bukti
-                                </button>
-                            @endif
-                        </div>
+                        @if ($payment->status === 'WAITING')
+                            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#0A74FF] text-white text-[11px] font-bold">
+                                <span>Bukti terkirim · Menunggu verifikasi Admin</span>
+                                @if ($payment->proof_url)
+                                    <button type="button"
+                                            data-photo-url="{{ $payment->proof_url }}" data-photo-title="Bukti Pembayaran" data-photo-caption="{{ $payment->title }}" onclick="window.openGsPhotoModal('student-proof-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
+                                            class="px-2.5 py-1 rounded-full bg-[#C8FF3E] text-[#121316] text-[10px] font-extrabold cursor-pointer shrink-0">
+                                        Lihat Bukti
+                                    </button>
+                                @endif
+                            </div>
+                        @endif
                         <form method="POST" action="{{ route('student.payments.proof', $payment) }}" enctype="multipart/form-data" class="space-y-2.5">
                             @csrf
                             <input type="file" name="proof_photo" accept="image/*" required class="w-full text-xs file:mr-3 file:py-2 file:px-3.5 file:rounded-full file:border-0 file:bg-[#121316] file:text-[#C8FF3E] file:font-bold">
                             <button type="submit" class="w-full h-[46px] rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold cursor-pointer transition">
-                                Upload Bukti Pembayaran
+                                {{ $payment->status === 'WAITING' ? 'Upload Ulang Bukti Pembayaran' : 'Upload Bukti Pembayaran' }}
                             </button>
                         </form>
                     </div>

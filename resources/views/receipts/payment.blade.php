@@ -21,7 +21,7 @@
         }
     </style>
 </head>
-<body class="min-h-screen py-6 px-4 sm:py-10 antialiased">
+<body id="gs-site-no-shadows" class="min-h-screen py-6 px-4 sm:py-10 antialiased">
 @php
     $paidDate = $payment->paid_at ?? $payment->updated_at ?? now();
     $invoiceNo = 'GS/PAY/' . $payment->id . '/' . $paidDate->format('Y');

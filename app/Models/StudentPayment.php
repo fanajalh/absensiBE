@@ -2,14 +2,19 @@
 
 namespace App\Models;
 
+use App\Support\PrivateFileUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class StudentPayment extends Model
 {
     public const BOARDING_AMOUNT = 300000;
+
     public const PP_AMOUNT = 100000;
+
     public const BOARDING_LABEL = 'BOARDING (KOS)';
+
     public const PP_LABEL = 'PP (LAJU)';
 
     protected $fillable = [
@@ -39,18 +44,25 @@ class StudentPayment extends Model
             return null;
         }
 
-        $relative = 'storage/'.ltrim($this->proof_photo, '/');
+        $path = Attendance::privateStoragePath($this->proof_photo);
 
-        if (app()->runningInConsole() || ! request()) {
-            return asset($relative);
-        }
-
-        return rtrim(request()->getSchemeAndHttpHost(), '/').'/'.$relative;
+        return PrivateFileUrl::forPath($path);
     }
 
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public static function deleteUnusedProof(?string $path): void
+    {
+        if ($path && ! self::where('proof_photo', $path)->exists()) {
+            if (str_starts_with($path, 'private/') || Storage::disk('local')->exists($path)) {
+                Storage::disk('local')->delete(Attendance::privateStoragePath($path));
+            } else {
+                Storage::disk('public')->delete($path);
+            }
+        }
     }
 
     public static function syncMonthlyBillsForStudent(Student $student): int

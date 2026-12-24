@@ -40,7 +40,7 @@
                 <a href="#avatar-picker"
                    title="Ganti Avatar"
                    class="absolute -right-0.5 -bottom-0.5 w-6 h-6 rounded-full bg-[#0A74FF] border-2 border-white text-white flex items-center justify-center">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6-6 3 3-6 6H9v-3z"/></svg>
+                    <x-ui.icon name="edit" class="w-3 h-3" strokeWidth="2.5" />
                 </a>
             </div>
             <div class="min-w-0 flex-1 space-y-1">
@@ -99,25 +99,25 @@
             </div>
         </div>
 
-        {{-- Avatar Picker --}}
+        {{-- Avatar Picker (Synced to Database users.avatar -> Admin, Mentor & Mobile) --}}
         <div id="avatar-picker" class="bg-white rounded-[24px] p-5 space-y-3">
-            <h3 class="text-[14.5px] font-black text-[#121316]">Pilih Karakter Avatar</h3>
+            <div class="flex items-center justify-between gap-2">
+                <h3 class="text-[14.5px] font-black text-[#121316]">Pilih Karakter Avatar</h3>
+                <span class="text-[11px] font-bold text-[#0A74FF]">Tersinkron Otomatis</span>
+            </div>
             <div class="grid grid-cols-4 gap-2.5">
                 @foreach (['female_1', 'female_2', 'female_3', 'female_4', 'male_1', 'male_2', 'male_3', 'male_4'] as $av)
-                    <button type="button" onclick="pickAvatar('/avatars/{{ $av }}.svg')"
-                            class="p-1.5 rounded-2xl bg-[#F3F6FB] hover:bg-[#C8FF3E] transition cursor-pointer">
-                        <img src="/avatars/{{ $av }}.svg" alt="{{ $av }}" class="w-full aspect-square rounded-full object-cover">
-                    </button>
+                    <form method="POST" action="{{ route('student.avatar.update') }}">
+                        @csrf
+                        <input type="hidden" name="preset" value="{{ $av }}">
+                        <button type="submit"
+                                class="w-full p-1.5 rounded-2xl transition cursor-pointer {{ $student->user?->avatar === $av ? 'bg-[#C8FF3E] ring-2 ring-[#121316]' : 'bg-[#F3F6FB] hover:bg-[#C8FF3E]' }}">
+                            <img src="/avatars/{{ $av }}.svg" alt="{{ $av }}" class="w-full aspect-square rounded-full object-cover">
+                        </button>
+                    </form>
                 @endforeach
             </div>
         </div>
     </div>
 </div>
-
-<script>
-    function pickAvatar(path) {
-        localStorage.setItem('griyasoft_student_avatar', path);
-        document.querySelectorAll('[data-student-avatar]').forEach(img => img.src = path);
-    }
-</script>
 @endsection

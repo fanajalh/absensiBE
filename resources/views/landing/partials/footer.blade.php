@@ -1,5 +1,5 @@
 @php
-    $footerApkUrl = $apkUrl ?? 'https://github.com/fanajalh/absensimobile/releases/latest/download/griyasoft-pkl.apk';
+    $footerApkUrl = $apkUrl ?? null;
 @endphp
 
 <section class="pt-12 mt-12">
@@ -58,7 +58,13 @@
                 <div>
                     <h4 class="font-bold text-white mb-3">Produk Utama</h4>
                     <ul class="space-y-2 text-[#CBD5E1]">
-                        <li><a href="{{ $footerApkUrl }}" download class="text-[#C8FF3E] hover:text-white font-extrabold transition">Download APK Android</a></li>
+                        <li>
+                            @if ($footerApkUrl)
+                                <a href="{{ $footerApkUrl }}" download class="text-[#C8FF3E] hover:text-white font-extrabold transition">Download APK Android</a>
+                            @else
+                                <span class="text-[#94A3B8]">APK belum tersedia</span>
+                            @endif
+                        </li>
                         <li><a href="{{ route('products.public.index') }}" class="hover:text-white transition">Absensi PKL Flutter</a></li>
                         <li><a href="{{ route('products.public.index') }}" class="hover:text-white transition">Griyasoft System V2</a></li>
                         <li><a href="{{ route('products.public.index') }}" class="hover:text-white transition">Sanctum Attendance API</a></li>

@@ -7,7 +7,7 @@
     <x-ui.head />
     <style>body { background-color: #F3F6FB; }</style>
 </head>
-<body class="min-h-screen text-[#0F172A] antialiased">
+<body id="gs-site-no-shadows" class="min-h-screen text-[#0F172A] antialiased">
     @include('landing.partials.navbar')
 
     @php

@@ -97,7 +97,7 @@
                                         <td class="py-3.5 px-4 whitespace-nowrap">
                                             @if ($journal->photo_url)
                                                 <button type="button"
-                                                        onclick="window.openGsPhotoModal('journal-photo-modal', '{{ $journal->photo_url }}', '{{ e($journal->title ?: 'Foto Jurnal') }}', '{{ e($student?->user?->name ?? 'Siswa') }} · {{ $journal->date?->format('d M Y') }}')"
+                                                        data-photo-url="{{ $journal->photo_url }}" data-photo-title="{{ $journal->title ?: 'Foto Jurnal' }}" data-photo-caption="{{ $student?->user?->name ?? 'Siswa' }} · {{ $journal->date?->format('d M Y') }}" onclick="window.openGsPhotoModal('journal-photo-modal', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
                                                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-bold transition cursor-pointer">
                                                     <x-ui.icon name="image" class="w-3.5 h-3.5" />
                                                     <span>Lihat Foto</span>

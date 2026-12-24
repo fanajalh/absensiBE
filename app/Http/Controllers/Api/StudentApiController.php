@@ -82,7 +82,7 @@ class StudentApiController extends Controller
         ]);
 
         $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('journals/'.now()->format('Y-m'), 'public')
+            ? $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local')
             : null;
 
         $title = trim((string) ($validated['title'] ?? ''));
@@ -138,15 +138,18 @@ class StudentApiController extends Controller
         $photoPath = $journal->photo;
         if ($request->hasFile('photo')) {
             if ($photoPath) {
-                Storage::disk('public')->delete($photoPath);
             }
-            $photoPath = $request->file('photo')->store('journals/'.now()->format('Y-m'), 'public');
+            $photoPath = $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local');
         }
 
         $title = trim((string) ($validated['title'] ?? ''));
         if ($title === '') {
             $title = Str::limit(trim($validated['activity']), 60);
         }
+
+        $nextStatus = strtoupper((string) $journal->status) === 'REVISION'
+            ? 'SUBMITTED'
+            : $journal->status;
 
         $journal->update([
             'date' => $validated['date'] ?? $journal->date?->toDateString(),
@@ -155,6 +158,7 @@ class StudentApiController extends Controller
             'obstacles' => $validated['obstacles'] ?? null,
             'progress' => $validated['progress'] ?? null,
             'photo' => $photoPath,
+            'status' => $nextStatus,
         ]);
 
         return response()->json([
@@ -183,7 +187,7 @@ class StudentApiController extends Controller
         }
 
         if ($journal->photo) {
-            Storage::disk('public')->delete($journal->photo);
+            Journal::deletePrivateFile($journal->photo);
         }
         $journal->delete();
 
@@ -199,6 +203,7 @@ class StudentApiController extends Controller
 
         $myStudentId = $student->id;
         $projects = Project::query()
+            ->where('student_id', $myStudentId)
             ->with(['student:id,user_id', 'student.user:id,name'])
             ->latest()
             ->limit(30)
@@ -237,7 +242,7 @@ class StudentApiController extends Controller
         ]);
 
         $filePath = $request->hasFile('file')
-            ? $request->file('file')->store('projects/'.now()->format('Y-m'), 'public')
+            ? $request->file('file')->store('projects/'.now()->format('Y-m'), 'local')
             : null;
 
         $project = Project::query()->create([
@@ -285,9 +290,9 @@ class StudentApiController extends Controller
         $filePath = $project->file_path;
         if ($request->hasFile('file')) {
             if ($filePath) {
-                Storage::disk('public')->delete($filePath);
+                Project::deletePrivateFile($filePath);
             }
-            $filePath = $request->file('file')->store('projects/'.now()->format('Y-m'), 'public');
+            $filePath = $request->file('file')->store('projects/'.now()->format('Y-m'), 'local');
         }
 
         $project->update([
@@ -321,7 +326,7 @@ class StudentApiController extends Controller
         }
 
         if ($project->file_path) {
-            Storage::disk('public')->delete($project->file_path);
+            Project::deletePrivateFile($project->file_path);
         }
         $project->delete();
 
@@ -390,11 +395,9 @@ class StudentApiController extends Controller
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if ($payment->proof_photo) {
-            Storage::disk('public')->delete($payment->proof_photo);
-        }
-
-        $path = $request->file('proof')->store('payments/'.now()->format('Y-m'), 'public');
+        $oldPath = $payment->proof_photo;
+        $path = $request->file('proof')->store('payment-proofs/'.now()->format('Y-m'), 'local');
+        abort_unless($path, 500);
 
         $payment->update([
             'proof_photo' => $path,
@@ -402,6 +405,7 @@ class StudentApiController extends Controller
             'paid_at' => today()->toDateString(),
             'notes' => $validated['notes'] ?? $payment->notes,
         ]);
+        StudentPayment::deleteUnusedProof($oldPath);
 
         return response()->json([
             'message' => 'Bukti pembayaran berhasil diunggah. Menunggu konfirmasi admin.',
@@ -435,7 +439,8 @@ class StudentApiController extends Controller
             return response()->json(['message' => 'Tidak ada tagihan pending yang perlu dibayar.'], 422);
         }
 
-        $path = $request->file('proof')->store('payments/'.now()->format('Y-m'), 'public');
+        $path = $request->file('proof')->store('payment-proofs/'.now()->format('Y-m'), 'local');
+        abort_unless($path, 500);
         $noteText = $validated['notes'] ?? 'Pelunasan sekaligus';
 
         StudentPayment::query()
@@ -450,6 +455,36 @@ class StudentApiController extends Controller
         return response()->json([
             'message' => 'Bukti pelunasan sekaligus untuk '.$pending->count().' tagihan berhasil diunggah.',
         ]);
+    }
+
+    public function testimonials(Request $request): JsonResponse
+    {
+        $student = $this->resolveStudent($request, allowCompleted: true);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+
+        $user = $request->user();
+        $baseHost = rtrim($request->getSchemeAndHttpHost(), '/');
+
+        $items = Testimonial::query()
+            ->where('name', $user->name)
+            ->latest()
+            ->limit(20)
+            ->get()
+            ->map(fn (Testimonial $t) => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'school' => $t->school,
+                'major' => $t->major,
+                'quote' => $t->quote,
+                'rating' => (int) ($t->rating ?? 5),
+                'photo_url' => $t->photo ? $baseHost.'/storage/'.ltrim($t->photo, '/') : null,
+                'created_at' => $t->created_at?->toIso8601String(),
+                'updated_at' => $t->updated_at?->toIso8601String(),
+            ]);
+
+        return response()->json(['data' => $items]);
     }
 
     public function storeTestimonial(Request $request): JsonResponse
@@ -487,6 +522,46 @@ class StudentApiController extends Controller
             'message' => 'Testimoni berhasil dikirim. Terima kasih!',
             'data' => $testimonial,
         ], 201);
+    }
+
+    public function updateTestimonial(Request $request, Testimonial $testimonial): JsonResponse
+    {
+        $student = $this->resolveStudent($request, allowCompleted: true);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+
+        $user = $request->user();
+        if ($testimonial->name !== $user->name) {
+            return response()->json(['message' => 'Anda tidak memiliki akses untuk mengubah testimoni ini.'], 403);
+        }
+
+        $validated = $request->validate([
+            'quote' => ['required', 'string', 'max:800'],
+            'rating' => ['nullable', 'integer', 'min:1', 'max:5'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $photoPath = $testimonial->photo;
+        if ($request->hasFile('photo')) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            $photoPath = $request->file('photo')->store('testimonials/'.now()->format('Y-m'), 'public');
+        }
+
+        $testimonial->update([
+            'quote' => $validated['quote'],
+            'rating' => $validated['rating'] ?? $testimonial->rating ?? 5,
+            'photo' => $photoPath,
+        ]);
+
+        SecurityHelper::forgetLandingHome();
+
+        return response()->json([
+            'message' => 'Testimoni berhasil diperbarui!',
+            'data' => $testimonial->fresh(),
+        ]);
     }
 
     public function notifications(Request $request): JsonResponse

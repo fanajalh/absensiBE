@@ -45,7 +45,7 @@
                 </div>
                 <div>
                     <h2 class="text-xl sm:text-2xl font-black tracking-tight leading-tight">
-                        Jam Kerja &amp; Lokasi GPS
+                        Konfigurasi Jam Kerja &amp; Lokasi GPS
                     </h2>
                     <p class="text-xs sm:text-sm text-[#EAF2FF] mt-0.5">
                         Atur jam masuk/pulang, titik koordinat kantor, dan validasi radius GPS untuk absensi siswa

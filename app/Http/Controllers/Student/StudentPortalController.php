@@ -11,6 +11,7 @@ use App\Models\StudentPayment;
 use App\Models\Testimonial;
 use App\Models\WorkSchedule;
 use App\Support\SecurityHelper;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -24,6 +25,7 @@ class StudentPortalController extends Controller
 
     private function resolveStudent(): Student
     {
+        Student::autoGraduateExpired();
         $user = auth()->user();
 
         return Student::query()
@@ -34,10 +36,24 @@ class StudentPortalController extends Controller
             );
     }
 
+    private function ensureUnlocked(Student $student, bool $allowCompleted = true): ?RedirectResponse
+    {
+        $allowed = $allowCompleted ? ['APPROVED', 'COMPLETED'] : ['APPROVED'];
+        if (in_array($student->status, $allowed, true)) {
+            return null;
+        }
+
+        $msg = $student->status === 'COMPLETED'
+            ? 'Anda sudah berstatus Alumni PKL. Akses absen & pengajuan izin sudah ditutup.'
+            : 'Akun PKL Anda masih menunggu persetujuan Admin. Semua fitur akan aktif otomatis setelah disetujui.';
+
+        return redirect()->route('student.dashboard')->withErrors(['approval' => $msg]);
+    }
+
     private function storeBase64OrFilePhoto(Request $request, string $folder): ?string
     {
         if ($request->hasFile('photo')) {
-            return $request->file('photo')->store($folder, 'public');
+            return $request->file('photo')->store($folder, 'local');
         }
 
         $dataUrl = $request->input('photo_data');
@@ -55,7 +71,7 @@ class StudentPortalController extends Controller
                     return null;
                 }
                 $path = $folder.'/'.Str::random(32).'.'.$ext;
-                Storage::disk('public')->put($path, $binary);
+                Storage::disk('local')->put($path, $binary);
 
                 return $path;
             }
@@ -105,10 +121,8 @@ class StudentPortalController extends Controller
     public function camera(): View|RedirectResponse
     {
         $student = $this->resolveStudent();
-        if ($student->status !== 'APPROVED') {
-            return redirect()->route('student.dashboard')->withErrors([
-                'approval' => 'Akun Anda masih menunggu persetujuan Admin sebelum dapat melakukan absensi.',
-            ]);
+        if ($guard = $this->ensureUnlocked($student, allowCompleted: false)) {
+            return $guard;
         }
 
         $schedule = WorkSchedule::active();
@@ -296,31 +310,112 @@ class StudentPortalController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', 'in:IZIN,SAKIT'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'notes' => ['required', 'string', 'max:500'],
+            'attachment' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $existing = Attendance::query()
-            ->where('student_id', $student->id)
-            ->whereDate('date', today())
-            ->first();
-        if ($existing && $existing->check_in_at) {
-            return back()->withErrors(['leave' => 'Anda sudah absen masuk hari ini, tidak bisa ditimpa dengan izin/sakit.']);
+        $start = ! empty($validated['start_date']) ? \Carbon\Carbon::parse($validated['start_date'])->startOfDay() : today();
+        $end = ! empty($validated['end_date']) ? \Carbon\Carbon::parse($validated['end_date'])->startOfDay() : $start->copy();
+
+        if ($start->diffInDays($end) > 14) {
+            return back()->withErrors(['leave' => 'Rentang izin/sakit maksimal 14 hari per pengajuan.']);
         }
 
-        Attendance::query()->updateOrCreate(
-            ['student_id' => $student->id, 'date' => today()->toDateString()],
-            [
+        $attachmentPath = $request->hasFile('attachment')
+            ? $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'local')
+            : null;
+
+        $cursor = $start->copy();
+        while ($cursor->lte($end)) {
+            $existing = Attendance::query()
+                ->where('student_id', $student->id)
+                ->whereDate('date', $cursor->toDateString())
+                ->first();
+            if ($existing && $existing->check_in_at) {
+                $cursor->addDay();
+
+                continue;
+            }
+
+            $payload = [
                 'status' => $validated['status'],
                 'notes' => $validated['notes'],
-            ]
-        );
+            ];
+            if ($attachmentPath) {
+                $payload['attachment'] = $attachmentPath;
+            }
 
-        return redirect()->route('student.dashboard')->with('success', 'Pengajuan '.$validated['status'].' hari ini berhasil dikirim.');
+            Attendance::query()->updateOrCreate(
+                ['student_id' => $student->id, 'date' => $cursor->toDateString()],
+                $payload
+            );
+            $cursor->addDay();
+        }
+
+        return redirect()->route('student.leave.index')->with('success', 'Pengajuan '.$validated['status'].' berhasil dikirim.');
     }
 
-    public function attendances(): View
+    public function updateLeave(Request $request, Attendance $attendance): RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student, allowCompleted: false)) {
+            return $guard;
+        }
+        if ($attendance->student_id !== $student->id || ! in_array($attendance->status, ['IZIN', 'SAKIT'], true)) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:IZIN,SAKIT'],
+            'date' => ['required', 'date'],
+            'notes' => ['required', 'string', 'max:500'],
+            'attachment' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $attachmentPath = $attendance->attachment;
+        if ($request->hasFile('attachment')) {
+            if ($attachmentPath) {
+                Attendance::deletePrivateFile($attachmentPath);
+            }
+            $attachmentPath = $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'local');
+        }
+
+        $attendance->update([
+            'status' => $validated['status'],
+            'date' => $validated['date'],
+            'notes' => $validated['notes'],
+            'attachment' => $attachmentPath,
+        ]);
+
+        return back()->with('success', 'Pengajuan izin/sakit berhasil diperbarui.');
+    }
+
+    public function destroyLeave(Attendance $attendance): RedirectResponse
+    {
+        $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student, allowCompleted: false)) {
+            return $guard;
+        }
+        if ($attendance->student_id !== $student->id || ! in_array($attendance->status, ['IZIN', 'SAKIT'], true)) {
+            abort(403);
+        }
+
+        if ($attendance->attachment) {
+            Attendance::deletePrivateFile($attendance->attachment);
+        }
+        $attendance->delete();
+
+        return back()->with('success', 'Pengajuan izin/sakit berhasil dihapus.');
+    }
+
+    public function attendances(): View|RedirectResponse
+    {
+        $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student)) {
+            return $guard;
+        }
         $attendances = Attendance::query()
             ->where('student_id', $student->id)
             ->latest('date')
@@ -329,9 +424,12 @@ class StudentPortalController extends Controller
         return view('student.attendances', compact('student', 'attendances'));
     }
 
-    public function journals(): View
+    public function journals(): View|RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student)) {
+            return $guard;
+        }
         $journals = Journal::query()
             ->where('student_id', $student->id)
             ->latest('date')
@@ -354,7 +452,12 @@ class StudentPortalController extends Controller
             'activity' => ['required', 'string', 'max:2000'],
             'obstacles' => ['nullable', 'string', 'max:1000'],
             'progress' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
+
+        $photoPath = $request->hasFile('photo')
+            ? $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local')
+            : null;
 
         Journal::query()->create([
             'student_id' => $student->id,
@@ -363,15 +466,78 @@ class StudentPortalController extends Controller
             'activity' => $validated['activity'],
             'obstacles' => $validated['obstacles'] ?? null,
             'progress' => $validated['progress'] ?? null,
+            'photo' => $photoPath,
             'status' => 'SUBMITTED',
         ]);
 
         return back()->with('success', 'Jurnal harian berhasil disimpan.');
     }
 
-    public function payments(): View
+    public function updateJournal(Request $request, Journal $journal): RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($student->status !== 'APPROVED') {
+            return back()->withErrors(['approval' => 'Akun Anda belum aktif untuk mengubah jurnal.']);
+        }
+        if ($journal->student_id !== $student->id) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'date' => ['required', 'date'],
+            'title' => ['required', 'string', 'max:255'],
+            'activity' => ['required', 'string', 'max:2000'],
+            'obstacles' => ['nullable', 'string', 'max:1000'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $photoPath = $journal->photo;
+        if ($request->hasFile('photo')) {
+            if ($photoPath) {
+            }
+            $photoPath = $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local');
+        }
+
+        $nextStatus = strtoupper((string) $journal->status) === 'REVISION'
+            ? 'SUBMITTED'
+            : $journal->status;
+
+        $journal->update([
+            'date' => $validated['date'],
+            'title' => $validated['title'],
+            'activity' => $validated['activity'],
+            'obstacles' => $validated['obstacles'] ?? null,
+            'photo' => $photoPath,
+            'status' => $nextStatus,
+        ]);
+
+        return back()->with('success', 'Jurnal harian berhasil diperbarui.');
+    }
+
+    public function destroyJournal(Journal $journal): RedirectResponse
+    {
+        $student = $this->resolveStudent();
+        if ($student->status !== 'APPROVED') {
+            return back()->withErrors(['approval' => 'Akun Anda belum aktif untuk menghapus jurnal.']);
+        }
+        if ($journal->student_id !== $student->id) {
+            abort(403);
+        }
+
+        if ($journal->photo) {
+            Journal::deletePrivateFile($journal->photo);
+        }
+        $journal->delete();
+
+        return back()->with('success', 'Jurnal harian berhasil dihapus.');
+    }
+
+    public function payments(): View|RedirectResponse
+    {
+        $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student)) {
+            return $guard;
+        }
         $payments = StudentPayment::query()
             ->where('student_id', $student->id)
             ->latest()
@@ -383,7 +549,7 @@ class StudentPortalController extends Controller
     public function uploadPaymentProof(Request $request, StudentPayment $payment): RedirectResponse
     {
         $student = $this->resolveStudent();
-        if ($student->status !== 'APPROVED') {
+        if (! in_array($student->status, ['APPROVED', 'COMPLETED'], true)) {
             return back()->withErrors(['approval' => 'Akun Anda belum disetujui Admin.']);
         }
         if ($payment->student_id !== $student->id) {
@@ -397,16 +563,16 @@ class StudentPortalController extends Controller
             'proof_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        if ($payment->proof_photo) {
-            Storage::disk('public')->delete($payment->proof_photo);
-        }
-
-        $path = $request->file('proof_photo')->store('payments/'.now()->format('Y-m'), 'public');
+        $oldPath = $payment->proof_photo;
+        $path = $request->file('proof_photo')->store('payment-proofs/'.now()->format('Y-m'), 'local');
+        abort_unless($path, 500);
         $payment->update([
             'proof_photo' => $path,
             'status' => 'WAITING',
             'paid_at' => today()->toDateString(),
         ]);
+
+        StudentPayment::deleteUnusedProof($oldPath);
 
         return back()->with('success', 'Bukti pembayaran berhasil diunggah dan menunggu verifikasi.');
     }
@@ -418,14 +584,21 @@ class StudentPortalController extends Controller
             abort(403, 'Anda tidak memiliki akses ke kwitansi ini.');
         }
 
+        if ($payment->status !== 'LUNAS') {
+            abort(403, 'Kwitansi hanya dapat dicetak setelah pembayaran diverifikasi LUNAS oleh Admin.');
+        }
+
         $payment->load(['student.user', 'student.school', 'student.major']);
 
         return view('receipts.payment', compact('payment'));
     }
 
-    public function projects(): View
+    public function projects(): View|RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student)) {
+            return $guard;
+        }
         $projects = Project::query()
             ->where('student_id', $student->id)
             ->latest()
@@ -450,14 +623,14 @@ class StudentPortalController extends Controller
         ]);
 
         $filePath = $request->hasFile('file')
-            ? $request->file('file')->store('projects/'.now()->format('Y-m'), 'public')
+            ? $request->file('file')->store('projects/'.now()->format('Y-m'), 'local')
             : null;
 
         Project::query()->create([
             'student_id' => $student->id,
             'name' => $validated['name'],
             'client' => $student->user?->name,
-            'category' => $validated['category'] ?: 'Portofolio PKL',
+            'category' => $validated['category'] ?? 'Portofolio PKL',
             'status' => 'ONGOING',
             'project_url' => $validated['project_url'] ?? null,
             'file_path' => $filePath,
@@ -468,9 +641,12 @@ class StudentPortalController extends Controller
         return back()->with('success', 'Proyek PKL berhasil diunggah.');
     }
 
-    public function leaveIndex(): View
+    public function leaveIndex(): View|RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student, allowCompleted: false)) {
+            return $guard;
+        }
         $leaves = Attendance::query()
             ->where('student_id', $student->id)
             ->whereIn('status', ['IZIN', 'SAKIT'])
@@ -488,12 +664,60 @@ class StudentPortalController extends Controller
         return view('student.profile', compact('student'));
     }
 
-    public function biodata(): View
+    public function biodata(): View|RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student)) {
+            return $guard;
+        }
         $schedule = WorkSchedule::active();
 
         return view('student.biodata', compact('student', 'schedule'));
+    }
+
+    public function updateAvatar(Request $request): RedirectResponse|JsonResponse
+    {
+        $student = $this->resolveStudent();
+        if (! in_array($student->status, ['APPROVED', 'COMPLETED'], true)) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Akun Anda belum disetujui Admin.'], 403)
+                : back()->withErrors(['approval' => 'Akun Anda belum disetujui Admin.']);
+        }
+
+        $presets = ['male_1', 'male_2', 'male_3', 'male_4', 'female_1', 'female_2', 'female_3', 'female_4'];
+        $validated = $request->validate([
+            'preset' => ['nullable', 'string', 'in:'.implode(',', $presets)],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+        ]);
+
+        if (! $request->hasFile('photo') && empty($validated['preset'])) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Pilih karakter avatar atau unggah foto.'], 422)
+                : back()->withErrors(['avatar' => 'Pilih karakter avatar atau unggah foto.']);
+        }
+
+        $user = auth()->user();
+        if ($user->avatar && ! in_array($user->avatar, $presets, true)) {
+            Storage::disk('public')->delete($user->avatar);
+        }
+
+        if ($request->hasFile('photo')) {
+            $path = $request->file('photo')->store('avatars/'.now()->format('Y-m'), 'public');
+            $user->update(['avatar' => $path]);
+        } else {
+            $user->update(['avatar' => $validated['preset']]);
+        }
+        $user->refresh();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Avatar berhasil disimpan.',
+                'avatar' => $user->avatar,
+                'avatar_url' => $user->avatar_url,
+            ]);
+        }
+
+        return back()->with('success', 'Avatar profil berhasil diperbarui.');
     }
 
     public function guide(): View
@@ -503,11 +727,19 @@ class StudentPortalController extends Controller
         return view('student.guide', compact('student'));
     }
 
-    public function testimonials(): View
+    public function testimonials(): View|RedirectResponse
     {
         $student = $this->resolveStudent();
+        if ($guard = $this->ensureUnlocked($student)) {
+            return $guard;
+        }
 
-        return view('student.testimonials', compact('student'));
+        $testimonials = Testimonial::query()
+            ->where('name', $student->user?->name)
+            ->latest()
+            ->get();
+
+        return view('student.testimonials', compact('student', 'testimonials'));
     }
 
     public function storeTestimonial(Request $request): RedirectResponse
@@ -518,7 +750,7 @@ class StudentPortalController extends Controller
         }
 
         $validated = $request->validate([
-            'quote' => ['required', 'string', 'max:500'],
+            'quote' => ['required', 'string', 'max:800'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
         ]);
 
@@ -528,11 +760,32 @@ class StudentPortalController extends Controller
             'major' => $student->major?->name,
             'quote' => $validated['quote'],
             'rating' => $validated['rating'],
-            'is_featured' => false,
+            'is_featured' => true,
         ]);
 
         SecurityHelper::forgetLandingHome();
 
         return back()->with('success', 'Terima kasih! Testimoni Anda telah dikirim.');
+    }
+
+    public function updateTestimonial(Request $request, Testimonial $testimonial): RedirectResponse
+    {
+        $student = $this->resolveStudent();
+        if (! in_array($student->status, ['APPROVED', 'COMPLETED'], true)) {
+            return back()->withErrors(['approval' => 'Akun Anda belum disetujui Admin.']);
+        }
+        if ($testimonial->name !== $student->user?->name) {
+            abort(403, 'Anda tidak memiliki akses untuk mengubah testimoni ini.');
+        }
+
+        $validated = $request->validate([
+            'quote' => ['required', 'string', 'max:800'],
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+        ]);
+
+        $testimonial->update($validated);
+        SecurityHelper::forgetLandingHome();
+
+        return back()->with('success', 'Testimoni Anda berhasil diperbarui.');
     }
 }

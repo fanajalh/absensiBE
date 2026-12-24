@@ -7,7 +7,7 @@
     <x-ui.head />
     <style>body { background-color: #F3F6FB; }</style>
 </head>
-<body class="min-h-screen text-[#0F172A] antialiased">
+<body id="gs-site-no-shadows" class="min-h-screen text-[#0F172A] antialiased">
     @include('landing.partials.navbar')
 
     @php
@@ -68,7 +68,7 @@
                         <span>Semua Produk</span>
                     </a>
                     <div class="flex flex-wrap items-center gap-2.5">
-                        @if (strtoupper($product->category ?? '') === 'APK')
+                        @if (strtoupper($product->category ?? '') === 'APK' && $apkUrl)
                             <a href="{{ $apkUrl }}" download class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition">
                                 <span>Download APK</span>
                             </a>
@@ -128,13 +128,17 @@
                 <div class="bg-[#121316] rounded-[28px] p-5 text-white space-y-3">
                     <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#23262E] text-[#C8FF3E] text-[10px] font-extrabold uppercase">Mobile App</span>
                     <div class="text-base font-black leading-snug">Gunakan Absensi PKL Android langsung di ponsel Anda.</div>
-                    <a href="{{ $apkUrl }}" download
-                       class="w-full h-11 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold flex items-center justify-between px-4 transition">
-                        <span>Download APK Android</span>
-                        <span class="w-6 h-6 rounded-full bg-[#121316] text-[#C8FF3E] flex items-center justify-center">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                        </span>
-                    </a>
+                    @if ($apkUrl)
+                        <a href="{{ $apkUrl }}" download
+                           class="w-full h-11 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold flex items-center justify-between px-4 transition">
+                            <span>Download APK Android</span>
+                            <span class="w-6 h-6 rounded-full bg-[#121316] text-[#C8FF3E] flex items-center justify-center">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                            </span>
+                        </a>
+                    @else
+                        <span class="text-xs font-bold text-[#CBD5E1]">APK belum diterbitkan</span>
+                    @endif
                 </div>
             </aside>
 

@@ -11,7 +11,7 @@
         body { background-color: #F3F6FB; color: #0F172A; }
     </style>
 </head>
-<body class="min-h-screen bg-[#F3F6FB] antialiased">
+<body id="gs-site-no-shadows" class="min-h-screen bg-[#F3F6FB] antialiased">
     <div class="min-h-screen grid grid-cols-1 lg:grid-cols-12">
 
         {{-- Mobile Blue Hero Header (< lg) — 1:1 Flutter LoginScreen --}}

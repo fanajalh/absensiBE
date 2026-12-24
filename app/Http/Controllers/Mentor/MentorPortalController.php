@@ -142,6 +142,47 @@ class MentorPortalController extends Controller
         return view('mentor.attendances.index', compact('mentor', 'attendances', 'date', 'status'));
     }
 
+    public function leaves(Request $request): View
+    {
+        $mentor = $this->resolveMentor();
+        $studentIds = Student::query()->where('mentor_id', $mentor->id)->pluck('id');
+
+        $status = strtoupper($request->string('status')->toString());
+        $month = $request->string('month')->toString();
+
+        $query = Attendance::query()
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('status', ['IZIN', 'SAKIT'])
+            ->with(['student.user', 'student.school'])
+            ->orderByDesc('date')
+            ->orderByDesc('id');
+
+        if (in_array($status, ['IZIN', 'SAKIT'], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($month !== '') {
+            $range = \App\Support\SecurityHelper::parseMonthRange($month);
+            if ($range !== null) {
+                $query->whereBetween('date', $range);
+            }
+        }
+
+        $leaves = $query->paginate(20)->withQueryString();
+
+        $counts = Attendance::query()
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('status', ['IZIN', 'SAKIT'])
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $izinTotal = (int) ($counts['IZIN'] ?? 0);
+        $sakitTotal = (int) ($counts['SAKIT'] ?? 0);
+
+        return view('mentor.leaves.index', compact('mentor', 'leaves', 'status', 'month', 'izinTotal', 'sakitTotal'));
+    }
+
     public function journals(Request $request): View
     {
         $mentor = $this->resolveMentor();

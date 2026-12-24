@@ -27,7 +27,7 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        if ($request->is('api/*') && ! $response->headers->has('Cache-Control')) {
+        if ($request->is('api/*') || $request->user()) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 

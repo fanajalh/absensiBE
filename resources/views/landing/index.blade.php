@@ -45,7 +45,7 @@
         }
     </style>
 </head>
-<body class="bg-white text-ink-950 antialiased selection:bg-brand-100 selection:text-brand-900">
+<body id="gs-site-no-shadows" class="bg-white text-ink-950 antialiased selection:bg-brand-100 selection:text-brand-900">
 <div id="gs-scroll-progress" class="fixed top-0 left-0 h-[3px] bg-[#C8FF3E] z-[60] transition-[width] duration-75" style="width: 0%;"></div>
 
 {{-- =====================================================================
@@ -164,13 +164,17 @@
                     </span>
                 </h1>
                 <div class="mt-7 flex flex-wrap items-center gap-3">
-                    <a href="{{ $apkUrl }}" download class="inline-flex items-center gap-2.5 bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] px-5 py-2.5 rounded-full text-xs font-extrabold transition">
-                        <x-ui.icon name="download" class="w-4 h-4" strokeWidth="2.4" />
-                        <span>Download APK Android</span>
-                        @if(!empty($apkMeta['version']))
-                            <span class="px-2 py-0.5 rounded-full bg-[#121316] text-[#C8FF3E] text-[10px] font-extrabold">v{{ $apkMeta['version'] }}</span>
-                        @endif
-                    </a>
+                    @if ($apkUrl)
+                        <a href="{{ $apkUrl }}" download class="inline-flex items-center gap-2.5 bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] px-5 py-2.5 rounded-full text-xs font-extrabold transition">
+                            <x-ui.icon name="download" class="w-4 h-4" strokeWidth="2.4" />
+                            <span>Download APK Android</span>
+                            @if(!empty($apkMeta['version']))
+                                <span class="px-2 py-0.5 rounded-full bg-[#121316] text-[#C8FF3E] text-[10px] font-extrabold">v{{ $apkMeta['version'] }}</span>
+                            @endif
+                        </a>
+                    @else
+                        <span class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/30 text-white/75 text-xs font-bold">APK belum tersedia</span>
+                    @endif
                     <a href="#alur" class="inline-flex items-center gap-2.5 bg-[#121316] hover:bg-[#0A74FF] text-white px-5 py-2.5 rounded-full text-xs font-bold transition">
                         <span>Gabung Program PKL</span>
                         <x-ui.icon name="arrow-right" class="w-3.5 h-3.5 text-[#C8FF3E]" />
@@ -525,7 +529,7 @@
                         <h3 class="text-sm font-bold text-ink-950 group-hover:text-brand-600 transition truncate">{{ $prod['title'] }}</h3>
                         <p class="text-xs text-ink-500">{{ $prod['sub'] }}</p>
                     </a>
-                    @if($prod['download'])
+                    @if($prod['download'] && $apkUrl)
                         <a href="{{ $apkUrl }}" download class="shrink-0 px-3 py-1 rounded-full bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white text-[11px] font-bold transition">
                             Download
                         </a>
@@ -566,7 +570,13 @@
                             <div class="text-[11px] font-medium text-[#475569] truncate">Android 8.0+ · ARM &amp; ARM64 · Gratis</div>
                         </div>
                     </div>
-                    <x-ui.icon-arrow variant="brand" :href="$apkUrl" class="!w-9 !h-9 shrink-0" />
+                    @if ($apkUrl)
+                        <x-ui.icon-arrow variant="brand" :href="$apkUrl" class="!w-9 !h-9 shrink-0" />
+                    @else
+                        <span class="w-9 h-9 shrink-0 rounded-full bg-[#F1F5F9] text-[#64748B] flex items-center justify-center" title="APK belum diterbitkan">
+                            <x-ui.icon name="download" class="w-4 h-4" />
+                        </span>
+                    @endif
                 </div>
             </div>
         </div>
@@ -605,14 +615,18 @@
             </div>
 
             <div class="mt-9 flex flex-wrap items-center gap-3">
-                <a href="{{ $apkUrl }}" download
-                   class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-white text-[12.5px] font-bold tracking-[0.01em] transition">
-                    <x-ui.icon name="download" class="w-4 h-4 text-[#C8FF3E]" strokeWidth="2.3" />
-                    <span>Download APK Android</span>
-                    @if (!empty($apkMeta['version']))
-                        <span class="ml-0.5 px-2 py-0.5 rounded-full bg-[#C8FF3E] text-[#121316] text-[10px] font-extrabold gs-tabular">v{{ $apkMeta['version'] }}</span>
-                    @endif
-                </a>
+                @if ($apkUrl)
+                    <a href="{{ $apkUrl }}" download
+                       class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-white text-[12.5px] font-bold tracking-[0.01em] transition">
+                        <x-ui.icon name="download" class="w-4 h-4 text-[#C8FF3E]" strokeWidth="2.3" />
+                        <span>Download APK Android</span>
+                        @if (!empty($apkMeta['version']))
+                            <span class="ml-0.5 px-2 py-0.5 rounded-full bg-[#C8FF3E] text-[#121316] text-[10px] font-extrabold gs-tabular">v{{ $apkMeta['version'] }}</span>
+                        @endif
+                    </a>
+                @else
+                    <span class="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[#CBD5E1] text-[#64748B] text-[12.5px] font-bold">APK belum tersedia</span>
+                @endif
                 <a href="{{ route('register') }}"
                    class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#F2F6FC] hover:bg-[#C8FF3E] border border-[#CBD5E1] hover:border-[#C8FF3E] text-[#121316] text-[12.5px] font-bold transition">
                     <span>Daftar Akun PKL</span>
@@ -715,16 +729,35 @@
 <section id="kontak" class="pt-12">
     {{-- Overlapping Rounded CTA Banner --}}
     <div class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10 -mb-24">
-        <div class="ag-cta-bg rounded-[28px] px-6 sm:px-12 py-14 sm:py-16 text-center text-white shadow-2xl">
+        <div class="ag-cta-bg rounded-[28px] px-6 sm:px-12 py-12 sm:py-14 text-center text-white shadow-2xl">
             <h2 class="text-2xl sm:text-4xl font-semibold gs-display leading-tight">
-                Siap Bergabung di Griyasoft?<br>Daftar Program PKL Sekarang
+                Siap Bergabung di Griyasoft?<br>Hubungi Kami atau Daftar PKL
             </h2>
-            <form action="{{ route('login') }}" method="GET" class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-md mx-auto">
-                <input type="email" placeholder="Masukkan email sekolah / siswa..."
-                       class="w-full sm:flex-1 px-5 py-2.5 rounded-full bg-white text-ink-950 text-xs outline-none placeholder:text-slate-400">
-                <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition shrink-0">
-                    Mulai Sekarang
-                </button>
+
+            @if (session('contact_success'))
+                <div class="mt-4 max-w-xl mx-auto px-4 py-3 rounded-2xl bg-[#C8FF3E] text-[#121316] text-xs font-extrabold">
+                    {{ session('contact_success') }}
+                </div>
+            @endif
+
+            <form action="{{ route('landing.contact') }}" method="POST" class="mt-6 max-w-xl mx-auto space-y-2.5 text-left">
+                @csrf
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input type="text" name="name" required placeholder="Nama / Instansi Sekolah *"
+                           class="w-full px-4 py-2.5 rounded-2xl bg-white text-ink-950 text-xs font-semibold outline-none placeholder:text-slate-400">
+                    <input type="email" name="email" required placeholder="Email aktif *"
+                           class="w-full px-4 py-2.5 rounded-2xl bg-white text-ink-950 text-xs font-semibold outline-none placeholder:text-slate-400">
+                </div>
+                <textarea name="message" rows="2" required placeholder="Tulis pertanyaan seputar kuota PKL, kunjungan sekolah, atau kolaborasi..."
+                          class="w-full px-4 py-2.5 rounded-2xl bg-white text-ink-950 text-xs font-semibold outline-none placeholder:text-slate-400 resize-none"></textarea>
+                <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <button type="submit" class="px-6 py-2.5 rounded-full bg-[#C8FF3E] hover:bg-[#B8F522] text-[#121316] text-xs font-extrabold transition cursor-pointer">
+                        Kirim Pesan
+                    </button>
+                    <a href="{{ route('register') }}" class="px-6 py-2.5 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-xs font-extrabold transition">
+                        Daftar PKL Sekarang &rarr;
+                    </a>
+                </div>
             </form>
         </div>
     </div>
@@ -767,7 +800,13 @@
                 <div>
                     <h4 class="font-bold text-white mb-3">Produk Utama</h4>
                     <ul class="space-y-2 text-slate-400">
-                        <li><a href="{{ $apkUrl }}" download class="text-[#C8FF3E] hover:text-white font-extrabold transition">Download APK Android</a></li>
+                        <li>
+                            @if ($apkUrl)
+                                <a href="{{ $apkUrl }}" download class="text-[#C8FF3E] hover:text-white font-extrabold transition">Download APK Android</a>
+                            @else
+                                <span class="text-slate-400">APK belum tersedia</span>
+                            @endif
+                        </li>
                         <li><a href="#produk" class="hover:text-white transition">Absensi PKL Flutter</a></li>
                         <li><a href="#produk" class="hover:text-white transition">Griyasoft System V2</a></li>
                         <li><a href="#produk" class="hover:text-white transition">Sanctum Attendance API</a></li>

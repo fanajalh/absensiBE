@@ -11,7 +11,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 
 class AttendanceController extends Controller
 {
@@ -138,7 +137,7 @@ class AttendanceController extends Controller
                 ], 422);
             }
 
-            $photoPath = $request->file('photo')->store('attendances/'.$now->format('Y-m'), 'public');
+            $photoPath = $request->file('photo')->store('attendances/'.$now->format('Y-m'), 'local');
             $lateCutoff = Carbon::parse($now->toDateString().' '.$schedule->late_after);
             $status = $now->greaterThan($lateCutoff) ? 'TERLAMBAT' : 'HADIR';
 
@@ -262,7 +261,7 @@ class AttendanceController extends Controller
                 ], 422);
             }
 
-            $photoPath = $request->file('photo')->store('attendances/'.$now->format('Y-m'), 'public');
+            $photoPath = $request->file('photo')->store('attendances/'.$now->format('Y-m'), 'local');
 
             $attendance->update([
                 'check_out_at' => $now,
@@ -377,7 +376,7 @@ class AttendanceController extends Controller
         }
 
         $attachmentPath = $request->hasFile('attachment')
-            ? $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'public')
+            ? $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'local')
             : null;
 
         $lastAttendance = null;
@@ -447,10 +446,7 @@ class AttendanceController extends Controller
 
         $attachmentPath = $attendance->attachment;
         if ($request->hasFile('attachment')) {
-            if ($attachmentPath) {
-                Storage::disk('public')->delete($attachmentPath);
-            }
-            $attachmentPath = $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'public');
+            $attachmentPath = $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'local');
         }
 
         $attendance->update([
@@ -480,7 +476,7 @@ class AttendanceController extends Controller
         }
 
         if ($attendance->attachment) {
-            Storage::disk('public')->delete($attendance->attachment);
+            Attendance::deletePrivateFile($attendance->attachment);
         }
         $attendance->delete();
 

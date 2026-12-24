@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PrivateFileUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -32,6 +33,19 @@ class Journal extends Model
 
     public function getPhotoUrlAttribute(): ?string
     {
-        return $this->photo ? asset('storage/'.$this->photo) : null;
+        if (! $this->photo) {
+            return null;
+        }
+
+        $path = Attendance::privateStoragePath($this->photo);
+
+        return PrivateFileUrl::forPath($path);
+    }
+
+    public static function deletePrivateFile(?string $path): void
+    {
+        if ($path && ! self::query()->where('photo', $path)->exists()) {
+            Storage::disk('local')->delete(Attendance::privateStoragePath($path));
+        }
     }
 }

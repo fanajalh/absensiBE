@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Article;
+use App\Models\Attendance;
 use App\Models\Mentor;
 use App\Models\Product;
 use App\Models\School;
@@ -117,6 +118,79 @@ class SecurityAuditTest extends TestCase
         $this->postJson("/api/v1/student/payments/{$payment->id}/proof", [
             'proof' => UploadedFile::fake()->image('proof.jpg', 300, 300),
         ])->assertStatus(422);
+    }
+
+    public function test_student_project_is_visible_to_its_owner_in_web_and_api(): void
+    {
+        $owner = User::factory()->create(['role' => 'siswa']);
+        Student::query()->create(['user_id' => $owner->id, 'status' => 'APPROVED']);
+        Sanctum::actingAs($owner);
+        $this->postJson('/api/v1/student/projects', [
+            'name' => 'Proyek QA',
+            'description' => 'Integrasi portal dan aplikasi',
+        ])->assertCreated();
+        $this->getJson('/api/v1/student/projects')->assertOk()->assertJsonPath('data.0.name', 'Proyek QA');
+        $this->actingAs($owner, 'web')->get(route('student.projects'))->assertOk()->assertSee('Proyek QA');
+
+        $other = User::factory()->create(['role' => 'siswa']);
+        Student::query()->create(['user_id' => $other->id, 'status' => 'APPROVED']);
+        Sanctum::actingAs($other);
+        $this->getJson('/api/v1/student/projects')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_new_payment_proof_requires_a_valid_temporary_url(): void
+    {
+        $user = User::factory()->create(['role' => 'siswa']);
+        $student = Student::query()->create(['user_id' => $user->id, 'status' => 'APPROVED']);
+        $payment = StudentPayment::query()->create(['student_id' => $student->id, 'title' => 'Tagihan QA']);
+        Sanctum::actingAs($user);
+        try {
+            $response = $this->postJson("/api/v1/student/payments/{$payment->id}/proof", [
+                'proof' => UploadedFile::fake()->image('bukti.jpg'),
+            ])->assertOk();
+            $url = $response->json('data.proof_url');
+            $this->get($url)->assertOk();
+            $this->travel(31)->minutes();
+            $this->get($url)->assertForbidden();
+        } finally {
+            if ($path = $payment->fresh()->proof_photo) {
+                Storage::disk('local')->delete($path);
+            }
+        }
+    }
+
+    public function test_legacy_sensitive_files_move_to_private_storage_without_changing_references(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $path = 'attendances/2026-12/old-check-in.jpg';
+        Storage::disk('public')->put($path, 'legacy-private-photo');
+        $user = User::factory()->create(['role' => 'siswa']);
+        $student = Student::query()->create(['user_id' => $user->id, 'status' => 'APPROVED']);
+        $attendance = Attendance::query()->create([
+            'student_id' => $student->id,
+            'date' => today(),
+            'check_in_photo' => $path,
+            'status' => 'HADIR',
+        ]);
+
+        $this->artisan('files:secure-sensitive')
+            ->expectsOutput('1 unique files and 1 database references checked.')
+            ->assertSuccessful();
+        Storage::disk('public')->assertExists($path);
+        Storage::disk('local')->assertMissing($path);
+
+        $this->artisan('files:secure-sensitive', ['--apply' => true])->assertSuccessful();
+        Storage::disk('public')->assertMissing($path);
+        Storage::disk('local')->assertExists($path);
+        $this->assertSame('private/'.$path, $attendance->fresh()->check_in_photo);
+
+        $url = $attendance->fresh()->check_in_photo_url;
+        $this->get($url)->assertOk();
+        $this->get('/storage/'.$path)->assertNotFound();
+        $this->travel(11)->minutes();
+        $this->get($url)->assertForbidden();
     }
 
     public function test_mentor_search_does_not_leak_other_mentors_students(): void

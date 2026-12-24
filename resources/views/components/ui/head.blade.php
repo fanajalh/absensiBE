@@ -259,4 +259,15 @@
         .print-full { margin-left: 0 !important; padding: 0 !important; }
         body { background: #fff !important; }
     }
+    html body#gs-site-no-shadows,
+    html body#gs-site-no-shadows *,
+    html body#gs-site-no-shadows *::before,
+    html body#gs-site-no-shadows *::after {
+        box-shadow: none !important;
+        -webkit-box-shadow: none !important;
+    }
+    html body#gs-site-no-shadows ::picker(select),
+    html body#gs-site-no-shadows ::backdrop {
+        box-shadow: none !important;
+    }
 </style>

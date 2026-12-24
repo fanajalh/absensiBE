@@ -7,6 +7,7 @@
         default => route('admin.dashboard'),
     } : route('login');
 @endphp
+<script defer src="{{ asset('navigation.js') }}" data-shell="catalog" data-products="{{ route('products.public.index', [], false) }}" data-articles="{{ route('articles.public.index', [], false) }}"></script>
 
 <header class="fixed top-5 left-0 right-0 z-50 pointer-events-none transition-all duration-300">
     <div class="w-full max-w-[1460px] mx-auto px-6 sm:px-10 flex items-center justify-between gap-3">

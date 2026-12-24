@@ -11,7 +11,6 @@ use App\Models\UserNotification;
 use App\Support\SecurityHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class OperationsController extends Controller
@@ -54,7 +53,7 @@ class OperationsController extends Controller
     public function destroyProject(Project $project): RedirectResponse
     {
         if ($project->file_path) {
-            Storage::disk('public')->delete($project->file_path);
+            Project::deletePrivateFile($project->file_path);
         }
         $project->delete();
 
@@ -136,11 +135,12 @@ class OperationsController extends Controller
         $payment = StudentPayment::query()->create($validated);
 
         if ($payment->status === 'LUNAS') {
+            $this->recordCashbookIfMissing($payment);
             UserNotification::notifyUser(
                 $payment->student?->user_id,
                 'payment_verified',
                 'Pembayaran Diverifikasi (LUNAS)',
-                'Tagihan "' . $payment->title . '" telah diverifikasi. Kwitansi siap diunduh.',
+                'Tagihan "'.$payment->title.'" telah diverifikasi. Kwitansi siap diunduh.',
                 ['payment_id' => $payment->id]
             );
         }
@@ -179,7 +179,11 @@ class OperationsController extends Controller
             $validated['paid_at'] = today()->toDateString();
         }
 
+        $wasPaid = $payment->status === 'LUNAS';
         $payment->update($validated);
+        if (! $wasPaid && $payment->status === 'LUNAS') {
+            $this->recordCashbookIfMissing($payment->fresh());
+        }
 
         return redirect()->route('admin.payments.index')->with('success', 'Data tagihan berhasil diperbarui.');
     }
@@ -212,24 +216,55 @@ class OperationsController extends Controller
 
     public function markPaymentPaid(StudentPayment $payment): RedirectResponse
     {
+        $wasPaid = $payment->status === 'LUNAS';
         $payment->update([
             'status' => 'LUNAS',
             'paid_at' => today()->toDateString(),
         ]);
 
+        if (! $wasPaid) {
+            $this->recordCashbookIfMissing($payment->fresh());
+        }
+
         UserNotification::notifyUser(
             $payment->student?->user_id,
             'payment_verified',
             'Pembayaran Diverifikasi (LUNAS)',
-            'Pembayaran "' . $payment->title . '" sudah lunas. Kamu bisa unduh kwitansi sekarang.',
+            'Pembayaran "'.$payment->title.'" sudah lunas. Kamu bisa unduh kwitansi sekarang.',
             ['payment_id' => $payment->id]
         );
 
-        return back()->with('success', 'Pembayaran ditandai LUNAS.');
+        return back()->with('success', 'Pembayaran ditandai LUNAS dan otomatis tercatat ke Pembukuan Kas.');
+    }
+
+    private function recordCashbookIfMissing(StudentPayment $payment): void
+    {
+        if ((int) $payment->amount <= 0) {
+            return;
+        }
+
+        $payment->loadMissing('student.user');
+        $studentName = $payment->student?->user?->name ?? 'Siswa PKL';
+        $desc = 'Pembayaran PKL #'.$payment->id.' - '.$studentName.' ('.$payment->title.')';
+
+        $exists = Cashbook::query()->where('description', $desc)->exists();
+        if (! $exists) {
+            Cashbook::query()->create([
+                'date' => $payment->paid_at?->toDateString() ?? today()->toDateString(),
+                'type' => 'MASUK',
+                'category' => 'Pembayaran PKL',
+                'description' => $desc,
+                'amount' => (int) $payment->amount,
+            ]);
+        }
     }
 
     public function paymentReceipt(StudentPayment $payment): View
     {
+        if ($payment->status !== 'LUNAS') {
+            abort(403, 'Kwitansi hanya dapat dicetak setelah pembayaran diverifikasi LUNAS.');
+        }
+
         $payment->load(['student.user', 'student.school', 'student.major']);
 
         return view('receipts.payment', compact('payment'));
@@ -237,10 +272,9 @@ class OperationsController extends Controller
 
     public function destroyPayment(StudentPayment $payment): RedirectResponse
     {
-        if ($payment->proof_photo) {
-            Storage::disk('public')->delete($payment->proof_photo);
-        }
+        $oldPath = $payment->proof_photo;
         $payment->delete();
+        StudentPayment::deleteUnusedProof($oldPath);
 
         return back()->with('success', 'Data pembayaran berhasil dihapus.');
     }

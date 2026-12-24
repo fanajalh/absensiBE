@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\Journal;
 use App\Models\Student;
+use App\Models\UserNotification;
 use App\Support\SecurityHelper;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -156,5 +159,119 @@ class AttendanceController extends Controller
         }
 
         return $query;
+    }
+
+    public function leaves(Request $request): View
+    {
+        $status = strtoupper($request->string('status')->toString());
+        $month = $request->string('month')->toString();
+
+        $query = Attendance::query()
+            ->whereIn('status', ['IZIN', 'SAKIT'])
+            ->with(['student.user', 'student.school'])
+            ->orderByDesc('date')
+            ->orderByDesc('id');
+
+        if (in_array($status, ['IZIN', 'SAKIT'], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($month !== '') {
+            $range = SecurityHelper::parseMonthRange($month);
+            if ($range !== null) {
+                $query->whereBetween('date', $range);
+            }
+        }
+
+        $leaves = $query->paginate(20)->withQueryString();
+
+        $counts = Attendance::query()
+            ->whereIn('status', ['IZIN', 'SAKIT'])
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $izinTotal = (int) ($counts['IZIN'] ?? 0);
+        $sakitTotal = (int) ($counts['SAKIT'] ?? 0);
+
+        return view('admin.attendances.leaves', compact('leaves', 'status', 'month', 'izinTotal', 'sakitTotal'));
+    }
+
+    public function destroyLeave(Attendance $attendance): RedirectResponse
+    {
+        if (! in_array($attendance->status, ['IZIN', 'SAKIT'], true)) {
+            return back()->with('error', 'Data ini bukan pengajuan izin/sakit.');
+        }
+
+        if ($attendance->attachment) {
+            Attendance::deletePrivateFile($attendance->attachment);
+        }
+
+        $attendance->delete();
+
+        return back()->with('success', 'Data pengajuan izin/sakit berhasil dihapus.');
+    }
+
+    public function journals(Request $request): View
+    {
+        $status = strtoupper($request->string('status')->toString());
+
+        $allJournals = Journal::query()
+            ->with(['student.user', 'student.school', 'student.mentor'])
+            ->when($status !== '', function ($q) use ($status) {
+                if ($status === 'PENDING') {
+                    $q->where(function ($sub) {
+                        $sub->whereNull('status')->orWhereIn('status', ['PENDING', 'SUBMITTED']);
+                    });
+                } elseif ($status === 'APPROVED') {
+                    $q->whereIn('status', ['APPROVED', 'REVIEWED']);
+                } else {
+                    $q->where('status', $status);
+                }
+            })
+            ->latest('date')
+            ->latest('id')
+            ->get();
+
+        $groupedJournals = $allJournals
+            ->groupBy('student_id')
+            ->map(function ($items) {
+                $first = $items->first();
+                $pendingCount = $items->filter(fn ($j) => in_array($j->status, [null, '', 'PENDING', 'SUBMITTED'], true))->count();
+
+                return [
+                    'student' => $first->student,
+                    'journals' => $items->values(),
+                    'pending_count' => $pendingCount,
+                    'latest_date' => $first->date?->format('Y-m-d') ?? '0000-00-00',
+                ];
+            })
+            ->sortByDesc(fn (array $g) => ($g['pending_count'] > 0 ? '1_' : '0_').$g['latest_date'])
+            ->values();
+
+        return view('admin.journals.index', compact('groupedJournals', 'status'));
+    }
+
+    public function reviewJournal(Request $request, Journal $journal): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:APPROVED,REVISION'],
+            'mentor_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $journal->update($validated);
+
+        $approved = $validated['status'] === 'APPROVED';
+        UserNotification::notifyUser(
+            $journal->student?->user_id,
+            $approved ? 'journal_approved' : 'journal_revision',
+            $approved ? 'Jurnal PKL Diverifikasi' : 'Jurnal PKL Perlu Revisi',
+            $approved
+                ? 'Jurnal "'.($journal->title ?: 'Harian').'" telah diverifikasi oleh Admin.'
+                : 'Admin meminta revisi pada jurnal "'.($journal->title ?: 'Harian').'".',
+            ['journal_id' => $journal->id, 'status' => $validated['status']]
+        );
+
+        return back()->with('success', 'Review jurnal siswa berhasil disimpan.');
     }
 }
