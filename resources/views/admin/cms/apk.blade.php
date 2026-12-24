@@ -76,7 +76,22 @@
 
                 <script>
                     (function () {
+                        const CHUNK_SIZE = 1024 * 1024; // 1 MB per chunk (anti-stuck & anti-413)
+                        const MAX_RETRIES = 3;
+                        const STORAGE_KEY = 'gs_apk_upload_state_v1';
+                        const IDB_NAME = 'gs_apk_upload_db';
+                        const IDB_STORE = 'pending_apk';
+
+                        const chunkUrl = @js(route('admin.apk.chunk'));
+                        const statusUrlTpl = @js(route('admin.apk.status', ['uploadId' => '__ID__']));
+                        const completeUrl = @js(route('admin.apk.complete'));
+                        const cancelUrlTpl = @js(route('admin.apk.cancel', ['uploadId' => '__ID__']));
+                        const csrfToken = @js(csrf_token());
+
                         const form = document.getElementById('apkUploadForm');
+                        const versionInput = document.getElementById('apkVersion');
+                        const buildInput = document.getElementById('apkBuild');
+                        const notesInput = document.getElementById('apkNotes');
                         const fileInput = document.getElementById('apkFile');
                         const fileInfo = document.getElementById('apkFileInfo');
                         const fileInfoText = document.getElementById('apkFileInfoText');
@@ -90,10 +105,22 @@
                         const cancelBtn = document.getElementById('apkCancelBtn');
                         const submitBtn = document.getElementById('apkSubmitBtn');
                         const submitLabel = document.getElementById('apkSubmitLabel');
+
                         let activeXhr = null;
+                        let isCancelled = false;
+                        let isUploading = false;
+                        let currentUploadId = null;
 
                         function formatMB(bytes) {
                             return (bytes / 1048576).toFixed(2).replace('.', ',') + ' MB';
+                        }
+
+                        function makeUuid() {
+                            if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+                            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                                const r = Math.random() * 16 | 0;
+                                return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+                            });
                         }
 
                         function showError(message) {
@@ -106,11 +133,281 @@
                             errorBox.classList.add('hidden');
                         }
 
-                        function resetUploadState() {
+                        function openIdb() {
+                            return new Promise((resolve, reject) => {
+                                const req = indexedDB.open(IDB_NAME, 1);
+                                req.onupgradeneeded = () => {
+                                    if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+                                        req.result.createObjectStore(IDB_STORE);
+                                    }
+                                };
+                                req.onsuccess = () => resolve(req.result);
+                                req.onerror = () => reject(req.error);
+                            });
+                        }
+
+                        async function savePendingFile(file) {
+                            const db = await openIdb();
+                            return new Promise((resolve, reject) => {
+                                const tx = db.transaction(IDB_STORE, 'readwrite');
+                                tx.objectStore(IDB_STORE).put(file, 'current');
+                                tx.oncomplete = () => { db.close(); resolve(); };
+                                tx.onerror = () => { db.close(); reject(tx.error); };
+                            });
+                        }
+
+                        async function loadPendingFile() {
+                            const db = await openIdb();
+                            return new Promise((resolve, reject) => {
+                                const tx = db.transaction(IDB_STORE, 'readonly');
+                                const req = tx.objectStore(IDB_STORE).get('current');
+                                req.onsuccess = () => { db.close(); resolve(req.result || null); };
+                                req.onerror = () => { db.close(); reject(req.error); };
+                            });
+                        }
+
+                        async function clearPendingFile() {
+                            try {
+                                const db = await openIdb();
+                                await new Promise((resolve) => {
+                                    const tx = db.transaction(IDB_STORE, 'readwrite');
+                                    tx.objectStore(IDB_STORE).delete('current');
+                                    tx.oncomplete = () => { db.close(); resolve(); };
+                                    tx.onerror = () => { db.close(); resolve(); };
+                                });
+                            } catch (_) {}
+                        }
+
+                        function saveState(state) {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                        }
+
+                        function loadState() {
+                            try {
+                                const raw = localStorage.getItem(STORAGE_KEY);
+                                return raw ? JSON.parse(raw) : null;
+                            } catch (_) {
+                                return null;
+                            }
+                        }
+
+                        function clearState() {
+                            localStorage.removeItem(STORAGE_KEY);
+                        }
+
+                        function resetUi() {
                             activeXhr = null;
+                            isUploading = false;
+                            currentUploadId = null;
                             submitBtn.disabled = false;
                             submitLabel.textContent = 'Terbitkan APK';
+                            fileInput.disabled = false;
+                            versionInput.disabled = false;
+                            buildInput.disabled = false;
+                            notesInput.disabled = false;
                             cancelBtn.classList.remove('hidden');
+                            progressBar.classList.remove('bg-[#059669]');
+                            progressBar.classList.add('bg-[#0A74FF]');
+                        }
+
+                        function updateProgressUi(loaded, total, startedAt, statusText) {
+                            const clampedLoaded = Math.min(loaded, total);
+                            const pct = Math.min(100, Math.round((clampedLoaded / Math.max(1, total)) * 100));
+                            const elapsedSec = Math.max(0.25, (Date.now() - startedAt) / 1000);
+                            const speedMBs = Math.max(0, (clampedLoaded / 1048576) / elapsedSec);
+
+                            progressCard.classList.remove('hidden');
+                            if (statusText) progressStatus.textContent = statusText;
+                            progressMeta.textContent = formatMB(clampedLoaded) + ' / ' + formatMB(total);
+                            progressPercent.textContent = pct + '%';
+                            progressBar.style.width = pct + '%';
+                            progressSpeed.textContent = speedMBs.toFixed(2).replace('.', ',') + ' MB/s · Aman jika di-refresh';
+                        }
+
+                        function uploadSingleChunk(uploadId, chunkIndex, totalChunks, blob, onProgress) {
+                            return new Promise((resolve, reject) => {
+                                const fd = new FormData();
+                                fd.append('_token', csrfToken);
+                                fd.append('upload_id', uploadId);
+                                fd.append('chunk_index', String(chunkIndex));
+                                fd.append('total_chunks', String(totalChunks));
+                                fd.append('chunk', blob, 'chunk_' + chunkIndex + '.part');
+
+                                const xhr = new XMLHttpRequest();
+                                activeXhr = xhr;
+                                xhr.open('POST', chunkUrl, true);
+                                xhr.setRequestHeader('Accept', 'application/json');
+                                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                                xhr.timeout = 60000;
+
+                                xhr.upload.addEventListener('progress', function (e) {
+                                    if (e.lengthComputable && onProgress) {
+                                        onProgress(e.loaded);
+                                    }
+                                });
+
+                                xhr.addEventListener('load', function () {
+                                    if (xhr.status >= 200 && xhr.status < 300) {
+                                        resolve();
+                                    } else {
+                                        let msg = 'Gagal mengunggah bagian ' + (chunkIndex + 1) + ' (HTTP ' + xhr.status + ')';
+                                        try {
+                                            const p = JSON.parse(xhr.responseText || '{}');
+                                            if (p.message) msg = p.message;
+                                        } catch (_) {}
+                                        reject(new Error(msg));
+                                    }
+                                });
+
+                                xhr.addEventListener('error', () => reject(new Error('Koneksi terputus')));
+                                xhr.addEventListener('timeout', () => reject(new Error('Koneksi lambat (timeout)')));
+                                xhr.addEventListener('abort', () => reject(new Error('ABORTED')));
+
+                                xhr.send(fd);
+                            });
+                        }
+
+                        async function runResumableUpload(state, file) {
+                            isUploading = true;
+                            isCancelled = false;
+                            currentUploadId = state.upload_id;
+                            clearError();
+
+                            submitBtn.disabled = true;
+                            submitLabel.textContent = 'Mengunggah...';
+                            fileInput.disabled = true;
+                            versionInput.disabled = true;
+                            buildInput.disabled = true;
+                            notesInput.disabled = true;
+                            cancelBtn.classList.remove('hidden');
+
+                            fileInfoText.textContent = state.file_name + ' · ' + formatMB(state.file_size);
+                            fileInfo.classList.remove('hidden');
+
+                            let uploadedSet = new Set();
+                            try {
+                                const res = await fetch(statusUrlTpl.replace('__ID__', state.upload_id), {
+                                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                });
+                                if (res.ok) {
+                                    const data = await res.json();
+                                    (data.uploaded_indices || []).forEach((idx) => uploadedSet.add(Number(idx)));
+                                }
+                            } catch (_) {}
+
+                            const totalChunks = state.total_chunks;
+                            const totalBytes = state.file_size;
+                            const startedAt = Date.now();
+
+                            let baseBytes = 0;
+                            uploadedSet.forEach((idx) => {
+                                const s = idx * CHUNK_SIZE;
+                                baseBytes += Math.min(CHUNK_SIZE, Math.max(0, totalBytes - s));
+                            });
+
+                            updateProgressUi(
+                                baseBytes,
+                                totalBytes,
+                                startedAt,
+                                uploadedSet.size > 0
+                                    ? 'Melanjutkan unggahan dari ' + formatMB(baseBytes) + '...'
+                                    : 'Mengunggah file APK (per 1 MB)...'
+                            );
+
+                            try {
+                                for (let idx = 0; idx < totalChunks; idx++) {
+                                    if (isCancelled) return;
+                                    if (uploadedSet.has(idx)) continue;
+
+                                    const start = idx * CHUNK_SIZE;
+                                    const end = Math.min(start + CHUNK_SIZE, totalBytes);
+                                    const blob = file.slice(start, end);
+
+                                    let success = false;
+                                    let lastErr = null;
+                                    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+                                        if (isCancelled) return;
+                                        try {
+                                            await uploadSingleChunk(state.upload_id, idx, totalChunks, blob, (chunkLoaded) => {
+                                                updateProgressUi(
+                                                    baseBytes + chunkLoaded,
+                                                    totalBytes,
+                                                    startedAt,
+                                                    'Mengunggah bagian ' + (idx + 1) + '/' + totalChunks + '...'
+                                                );
+                                            });
+                                            success = true;
+                                            break;
+                                        } catch (err) {
+                                            if (err.message === 'ABORTED' || isCancelled) return;
+                                            lastErr = err;
+                                            if (attempt < MAX_RETRIES) {
+                                                progressStatus.textContent = 'Koneksi lambat, mencoba ulang bagian ' + (idx + 1) + ' (' + attempt + '/' + MAX_RETRIES + ')...';
+                                                await new Promise((r) => setTimeout(r, 1200 * attempt));
+                                            }
+                                        }
+                                    }
+
+                                    if (!success) {
+                                        throw lastErr || new Error('Gagal mengunggah bagian file.');
+                                    }
+
+                                    uploadedSet.add(idx);
+                                    baseBytes += (end - start);
+                                    state.uploaded_bytes = baseBytes;
+                                    saveState(state);
+                                    updateProgressUi(baseBytes, totalBytes, startedAt, 'Mengunggah bagian ' + (idx + 1) + '/' + totalChunks + '...');
+                                }
+
+                                if (isCancelled) return;
+
+                                cancelBtn.classList.add('hidden');
+                                progressStatus.textContent = 'Semua bagian terkirim! Menggabungkan & memverifikasi APK...';
+                                progressPercent.textContent = '100%';
+                                progressBar.style.width = '100%';
+                                progressSpeed.textContent = 'Mohon tunggu sebentar...';
+
+                                const completeRes = await fetch(completeUrl, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': csrfToken,
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                    },
+                                    body: JSON.stringify({
+                                        upload_id: state.upload_id,
+                                        total_chunks: totalChunks,
+                                        file_name: state.file_name,
+                                        file_size: state.file_size,
+                                        version: state.version,
+                                        build_number: state.build_number,
+                                        release_notes: state.release_notes,
+                                    }),
+                                });
+
+                                const payload = await completeRes.json().catch(() => ({}));
+                                if (!completeRes.ok) {
+                                    if (completeRes.status === 422 && payload.errors) {
+                                        const firstErr = Object.values(payload.errors).flat()[0];
+                                        throw new Error(firstErr || payload.message || 'Data rilis tidak valid.');
+                                    }
+                                    throw new Error(payload.message || 'Gagal menggabungkan APK di server.');
+                                }
+
+                                clearState();
+                                await clearPendingFile();
+                                progressStatus.textContent = 'APK berhasil diterbitkan!';
+                                progressBar.classList.remove('bg-[#0A74FF]');
+                                progressBar.classList.add('bg-[#059669]');
+                                window.location.href = payload.redirect || window.location.href;
+                            } catch (err) {
+                                if (isCancelled) return;
+                                resetUi();
+                                progressStatus.textContent = 'Terjeda — refresh atau klik Terbitkan APK untuk lanjut';
+                                progressSpeed.textContent = 'Progres aman tersimpan di server & browser';
+                                showError(err.message || 'Unggahan terjeda. Data yang sudah masuk tetap aman.');
+                            }
                         }
 
                         fileInput.addEventListener('change', function () {
@@ -124,103 +421,103 @@
                             fileInfo.classList.remove('hidden');
                         });
 
-                        cancelBtn.addEventListener('click', function () {
+                        cancelBtn.addEventListener('click', async function () {
+                            isCancelled = true;
                             if (activeXhr) {
-                                activeXhr.abort();
+                                try { activeXhr.abort(); } catch (_) {}
                             }
+                            const saved = loadState();
+                            const idToCancel = currentUploadId || (saved && saved.upload_id);
+                            if (idToCancel) {
+                                try {
+                                    await fetch(cancelUrlTpl.replace('__ID__', idToCancel), {
+                                        method: 'DELETE',
+                                        headers: {
+                                            'Accept': 'application/json',
+                                            'X-CSRF-TOKEN': csrfToken,
+                                            'X-Requested-With': 'XMLHttpRequest',
+                                        },
+                                    });
+                                } catch (_) {}
+                            }
+                            clearState();
+                            await clearPendingFile();
+                            progressCard.classList.add('hidden');
+                            fileInfo.classList.add('hidden');
+                            fileInput.value = '';
+                            resetUi();
+                            showError('Unggahan APK dibatalkan.');
                         });
 
-                        form.addEventListener('submit', function (e) {
+                        form.addEventListener('submit', async function (e) {
                             e.preventDefault();
+                            if (isUploading) return;
                             clearError();
 
-                            const file = fileInput.files && fileInput.files[0];
+                            const existingState = loadState();
+                            let file = fileInput.files && fileInput.files[0];
+
+                            if (!file && existingState) {
+                                file = await loadPendingFile();
+                            }
                             if (!file) {
                                 showError('Silakan pilih file APK terlebih dahulu.');
                                 return;
                             }
 
-                            const formData = new FormData(form);
-                            const xhr = new XMLHttpRequest();
-                            activeXhr = xhr;
-                            const startedAt = Date.now();
+                            const version = versionInput.value.trim();
+                            const buildNumber = parseInt(buildInput.value, 10);
+                            if (!version || !buildNumber) {
+                                showError('Versi dan Nomor Build wajib diisi.');
+                                return;
+                            }
 
-                            submitBtn.disabled = true;
-                            submitLabel.textContent = 'Mengunggah...';
-                            progressCard.classList.remove('hidden');
-                            progressStatus.textContent = 'Mengunggah file APK...';
-                            progressMeta.textContent = '0,00 MB / ' + formatMB(file.size);
-                            progressPercent.textContent = '0%';
-                            progressBar.style.width = '0%';
-                            progressSpeed.textContent = 'Menghitung kecepatan...';
-                            cancelBtn.classList.remove('hidden');
+                            const samePending = existingState
+                                && existingState.file_name === file.name
+                                && existingState.file_size === file.size;
 
-                            xhr.open('POST', form.action, true);
-                            xhr.setRequestHeader('Accept', 'application/json');
-                            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                            const state = samePending ? {
+                                ...existingState,
+                                version: version,
+                                build_number: buildNumber,
+                                release_notes: notesInput.value,
+                            } : {
+                                upload_id: makeUuid(),
+                                file_name: file.name,
+                                file_size: file.size,
+                                chunk_size: CHUNK_SIZE,
+                                total_chunks: Math.ceil(file.size / CHUNK_SIZE),
+                                uploaded_bytes: 0,
+                                version: version,
+                                build_number: buildNumber,
+                                release_notes: notesInput.value,
+                            };
 
-                            xhr.upload.addEventListener('progress', function (event) {
-                                const total = event.lengthComputable && event.total > 0 ? event.total : file.size;
-                                const loaded = Math.min(event.loaded, total);
-                                const pct = Math.min(100, Math.round((loaded / Math.max(1, total)) * 100));
-                                const elapsedSec = Math.max(0.25, (Date.now() - startedAt) / 1000);
-                                const speedMBs = (loaded / 1048576) / elapsedSec;
+                            saveState(state);
+                            try {
+                                await savePendingFile(file);
+                            } catch (_) {}
 
-                                progressMeta.textContent = formatMB(loaded) + ' / ' + formatMB(total);
-                                progressPercent.textContent = pct + '%';
-                                progressBar.style.width = pct + '%';
-                                progressSpeed.textContent = speedMBs.toFixed(2).replace('.', ',') + ' MB/s';
+                            runResumableUpload(state, file);
+                        });
 
-                                if (pct >= 100) {
-                                    progressStatus.textContent = 'File terkirim, memverifikasi & menyimpan di server...';
-                                    cancelBtn.classList.add('hidden');
-                                }
-                            });
+                        window.addEventListener('DOMContentLoaded', async function () {
+                            const saved = loadState();
+                            if (!saved || !saved.upload_id) return;
 
-                            xhr.addEventListener('load', function () {
-                                let payload = {};
-                                try {
-                                    payload = JSON.parse(xhr.responseText || '{}');
-                                } catch (_) {}
+                            versionInput.value = saved.version || '';
+                            buildInput.value = saved.build_number || '';
+                            notesInput.value = saved.release_notes || '';
 
-                                if (xhr.status >= 200 && xhr.status < 300) {
-                                    progressStatus.textContent = 'APK berhasil diterbitkan!';
-                                    progressBar.style.width = '100%';
-                                    progressPercent.textContent = '100%';
-                                    progressBar.classList.remove('bg-[#0A74FF]');
-                                    progressBar.classList.add('bg-[#059669]');
-                                    window.location.href = payload.redirect || window.location.href;
-                                    return;
-                                }
+                            const savedFile = await loadPendingFile().catch(() => null);
+                            if (!savedFile) {
+                                showError('Ditemukan unggahan APK terjeda (' + saved.file_name + '). Pilih ulang file yang sama untuk melanjutkan tanpa mulai dari awal.');
+                                fileInfoText.textContent = saved.file_name + ' · ' + formatMB(saved.file_size) + ' (pilih ulang untuk lanjut)';
+                                fileInfo.classList.remove('hidden');
+                                return;
+                            }
 
-                                progressCard.classList.add('hidden');
-                                resetUploadState();
-
-                                if (xhr.status === 413) {
-                                    showError('Ukuran file APK melebihi batas upload server (Nginx/PHP upload_max_filesize).');
-                                    return;
-                                }
-                                if (xhr.status === 422 && payload.errors) {
-                                    const firstErr = Object.values(payload.errors).flat()[0];
-                                    showError(firstErr || payload.message || 'Data tidak valid.');
-                                    return;
-                                }
-                                showError(payload.message || 'Gagal mengunggah APK (HTTP ' + xhr.status + ').');
-                            });
-
-                            xhr.addEventListener('error', function () {
-                                progressCard.classList.add('hidden');
-                                resetUploadState();
-                                showError('Koneksi terputus saat mengunggah APK. Silakan coba lagi.');
-                            });
-
-                            xhr.addEventListener('abort', function () {
-                                progressCard.classList.add('hidden');
-                                resetUploadState();
-                                showError('Unggahan APK dibatalkan.');
-                            });
-
-                            xhr.send(formData);
+                            runResumableUpload(saved, savedFile);
                         });
                     })();
                 </script>

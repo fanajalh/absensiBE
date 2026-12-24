@@ -95,6 +95,208 @@ class CmsController extends Controller
         return redirect()->route('admin.apk.index')->with('success', $message);
     }
 
+    private function isValidUploadId(string $uploadId): bool
+    {
+        return (bool) preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $uploadId);
+    }
+
+    private function chunkDir(string $uploadId): string
+    {
+        return 'apk/chunks/'.strtolower($uploadId);
+    }
+
+    public function uploadApkChunk(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'upload_id' => ['required', 'string'],
+            'chunk_index' => ['required', 'integer', 'min:0', 'max:600'],
+            'total_chunks' => ['required', 'integer', 'min:1', 'max:600'],
+            'chunk' => ['required', 'file', 'max:3072'],
+        ]);
+
+        if (! $this->isValidUploadId($validated['upload_id'])) {
+            return response()->json(['message' => 'ID unggahan tidak valid.'], 422);
+        }
+
+        $chunkIndex = (int) $validated['chunk_index'];
+        $totalChunks = (int) $validated['total_chunks'];
+        if ($chunkIndex >= $totalChunks) {
+            return response()->json(['message' => 'Indeks chunk di luar batas.'], 422);
+        }
+
+        $dir = $this->chunkDir($validated['upload_id']);
+        $request->file('chunk')->storeAs($dir, $chunkIndex.'.part', 'local');
+
+        return response()->json([
+            'ok' => true,
+            'chunk_index' => $chunkIndex,
+        ]);
+    }
+
+    public function apkUploadStatus(string $uploadId): \Illuminate\Http\JsonResponse
+    {
+        if (! $this->isValidUploadId($uploadId)) {
+            return response()->json(['message' => 'ID unggahan tidak valid.'], 422);
+        }
+
+        $dir = $this->chunkDir($uploadId);
+        $files = Storage::disk('local')->exists($dir)
+            ? Storage::disk('local')->files($dir)
+            : [];
+
+        $uploadedIndices = [];
+        $uploadedBytes = 0;
+        foreach ($files as $path) {
+            $base = basename($path);
+            if (preg_match('/^(\d+)\.part$/', $base, $m)) {
+                $uploadedIndices[] = (int) $m[1];
+                $uploadedBytes += (int) Storage::disk('local')->size($path);
+            }
+        }
+        sort($uploadedIndices);
+
+        return response()->json([
+            'upload_id' => strtolower($uploadId),
+            'uploaded_indices' => $uploadedIndices,
+            'uploaded_bytes' => $uploadedBytes,
+        ]);
+    }
+
+    public function completeApkUpload(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $apkRelease = ApkRelease::query()->latest('id')->first();
+        $validated = $request->validate([
+            'upload_id' => ['required', 'string'],
+            'total_chunks' => ['required', 'integer', 'min:1', 'max:600'],
+            'file_name' => ['required', 'string', 'max:255'],
+            'file_size' => ['required', 'integer', 'min:1', 'max:524288000'],
+            'version' => ['required', 'string', 'max:32', 'regex:/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/'],
+            'build_number' => ['required', 'integer', 'min:1', 'max:4294967295'],
+            'release_notes' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        if (! $this->isValidUploadId($validated['upload_id'])) {
+            return response()->json(['message' => 'ID unggahan tidak valid.'], 422);
+        }
+
+        if (! str_ends_with(strtolower($validated['file_name']), '.apk')) {
+            return response()->json(['message' => 'File harus berekstensi .apk.'], 422);
+        }
+
+        if ($apkRelease && (int) $validated['build_number'] <= $apkRelease->build_number) {
+            return response()->json([
+                'message' => 'Nomor build harus lebih besar dari rilis saat ini ('.$apkRelease->build_number.').',
+                'errors' => [
+                    'build_number' => ['Nomor build harus lebih besar dari rilis saat ini ('.$apkRelease->build_number.').'],
+                ],
+            ], 422);
+        }
+
+        $disk = Storage::disk('local');
+        $dir = $this->chunkDir($validated['upload_id']);
+        $totalChunks = (int) $validated['total_chunks'];
+
+        for ($i = 0; $i < $totalChunks; $i++) {
+            if (! $disk->exists($dir.'/'.$i.'.part')) {
+                return response()->json([
+                    'message' => 'Bagian file ke-'.($i + 1).' belum lengkap. Silakan lanjutkan unggahan.',
+                ], 422);
+            }
+        }
+
+        $targetRelPath = 'apk/releases/'.Str::uuid().'.apk';
+        $targetAbsPath = $disk->path($targetRelPath);
+        $targetDir = dirname($targetAbsPath);
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0775, true);
+        }
+
+        $out = fopen($targetAbsPath, 'wb');
+        if ($out === false) {
+            return response()->json(['message' => 'Gagal menyiapkan file APK di server.'], 500);
+        }
+
+        try {
+            for ($i = 0; $i < $totalChunks; $i++) {
+                $partPath = $disk->path($dir.'/'.$i.'.part');
+                $in = fopen($partPath, 'rb');
+                if ($in === false) {
+                    throw new \RuntimeException('Gagal membaca potongan file APK ke-'.($i + 1));
+                }
+                stream_copy_to_stream($in, $out);
+                fclose($in);
+            }
+        } catch (\Throwable $e) {
+            fclose($out);
+            $disk->delete($targetRelPath);
+            throw $e;
+        }
+        fclose($out);
+
+        $actualSize = (int) filesize($targetAbsPath);
+        if ($actualSize !== (int) $validated['file_size']) {
+            $disk->delete($targetRelPath);
+
+            return response()->json([
+                'message' => 'Ukuran file gabungan tidak sesuai. Silakan ulangi unggahan.',
+            ], 422);
+        }
+
+        $sha256 = hash_file('sha256', $targetAbsPath);
+        if ($sha256 === false) {
+            $disk->delete($targetRelPath);
+
+            return response()->json(['message' => 'Checksum APK gagal dihitung.'], 500);
+        }
+
+        $oldFilePath = $apkRelease?->file_path;
+
+        try {
+            $attributes = [
+                'version' => trim($validated['version']),
+                'build_number' => (int) $validated['build_number'],
+                'release_notes' => $validated['release_notes'] ?? null,
+                'file_path' => $targetRelPath,
+                'file_size' => $actualSize,
+                'sha256' => $sha256,
+                'released_at' => now(),
+            ];
+
+            if ($apkRelease) {
+                $apkRelease->update($attributes);
+            } else {
+                ApkRelease::query()->create($attributes);
+            }
+        } catch (\Throwable $exception) {
+            $disk->delete($targetRelPath);
+            throw $exception;
+        }
+
+        if ($oldFilePath && $oldFilePath !== $targetRelPath) {
+            $disk->delete($oldFilePath);
+        }
+        $disk->deleteDirectory($dir);
+
+        $message = 'APK berhasil diterbitkan di website.';
+        $request->session()->flash('success', $message);
+
+        return response()->json([
+            'message' => $message,
+            'redirect' => route('admin.apk.index'),
+        ]);
+    }
+
+    public function cancelApkUpload(string $uploadId): \Illuminate\Http\JsonResponse
+    {
+        if (! $this->isValidUploadId($uploadId)) {
+            return response()->json(['message' => 'ID unggahan tidak valid.'], 422);
+        }
+
+        Storage::disk('local')->deleteDirectory($this->chunkDir($uploadId));
+
+        return response()->json(['ok' => true]);
+    }
+
     public function articles(): View
     {
         $articles = Article::query()->latest()->paginate(15);

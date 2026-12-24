@@ -101,6 +101,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     // CMS Modules
     Route::get('/apk', [CmsController::class, 'apk'])->name('apk.index');
     Route::post('/apk', [CmsController::class, 'updateApk'])->middleware('throttle:5,1')->name('apk.update');
+    Route::post('/apk/chunk', [CmsController::class, 'uploadApkChunk'])->name('apk.chunk');
+    Route::get('/apk/upload-status/{uploadId}', [CmsController::class, 'apkUploadStatus'])->name('apk.status');
+    Route::post('/apk/upload-complete', [CmsController::class, 'completeApkUpload'])->name('apk.complete');
+    Route::delete('/apk/upload-cancel/{uploadId}', [CmsController::class, 'cancelApkUpload'])->name('apk.cancel');
     Route::get('/articles', [CmsController::class, 'articles'])->name('articles.index');
     Route::get('/articles/create', [CmsController::class, 'createArticle'])->name('articles.create');
     Route::post('/articles', [CmsController::class, 'storeArticle'])->name('articles.store');
