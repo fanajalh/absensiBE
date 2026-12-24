@@ -1,6 +1,6 @@
 ﻿@extends('layouts.admin')
 
-@section('title', 'Riwayat Absensi Bulanan — ' . ($student->user?->name ?? 'Siswa'))
+@section('title', 'Riwayat Absensi Bulanan | ' . ($student->user?->name ?? 'Siswa'))
 @section('page_title', 'Riwayat Absensi Bulanan')
 
 @section('content')
@@ -80,12 +80,75 @@
                 </span>
                 <h3 class="text-sm font-black text-[#121316]">Periode: {{ $monthLabel }}</h3>
             </div>
-            <span class="px-3 py-1 rounded-full bg-[#121316] text-[#C8FF3E] text-[11px] font-extrabold gs-tabular">
-                {{ $days->count() }} Hari
-            </span>
+            <div class="flex items-center gap-2">
+                <div class="no-print inline-flex items-center p-0.5 rounded-full bg-[#E2E8F0] text-[11px] font-extrabold">
+                    <button type="button" id="btnModeSimple"
+                            class="px-3 py-1 rounded-full bg-[#121316] text-[#C8FF3E] cursor-pointer transition">
+                        Ringkas
+                    </button>
+                    <button type="button" id="btnModeDetail"
+                            class="px-3 py-1 rounded-full text-[#475569] hover:text-[#121316] cursor-pointer transition">
+                        Detail
+                    </button>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-[#121316] text-[#C8FF3E] text-[11px] font-extrabold gs-tabular">
+                    {{ $days->count() }} Hari
+                </span>
+            </div>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mode Ringkas (Default): Kalender simple 3 kolom (TANGGAL | DATANG | PULANG) --}}
+        <div id="attSimpleWrap" class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-extrabold uppercase tracking-wider text-[#0A74FF]">
+                        <th class="py-3.5 px-6 w-1/3">Tanggal</th>
+                        <th class="py-3.5 px-6 w-1/3">Datang</th>
+                        <th class="py-3.5 px-6 w-1/3">Pulang</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#F1F5F9] text-[14px] font-semibold text-[#334155] gs-tabular">
+                    @foreach ($days as $day)
+                        @php
+                            $date = $day['date'];
+                            $att = $day['attendance'];
+                            $isWeekend = in_array($date->dayOfWeekIso, [1, 2], true);
+                            $isToday = $date->isToday();
+                            $rowClass = $isToday
+                                ? 'bg-[#EFF6FF]'
+                                : ($isWeekend && ! $att ? 'bg-[#F8FAFC]/80 text-[#94A3B8]' : 'hover:bg-[#F8FAFC]');
+                            $inText = $att?->check_in_at?->format('H:i');
+                            $outText = $att?->check_out_at?->format('H:i');
+                            $specialStatus = (! $inText && $att && in_array($att->status, ['IZIN', 'SAKIT', 'ALPHA'], true)) ? $att->status : null;
+                        @endphp
+                        <tr class="{{ $rowClass }} transition">
+                            <td class="py-3.5 px-6 {{ $isToday ? 'text-[#0A74FF] font-extrabold' : '' }}">
+                                {{ $date->format('d/m') }}
+                            </td>
+                            <td class="py-3.5 px-6">
+                                @if ($inText)
+                                    <span class="{{ $att->status === 'TERLAMBAT' ? 'text-[#D97706] font-bold' : '' }}">{{ $inText }}</span>
+                                @elseif ($specialStatus)
+                                    <span class="text-xs font-extrabold {{ $specialStatus === 'ALPHA' ? 'text-[#E11D48]' : 'text-[#0A74FF]' }}">{{ $specialStatus }}</span>
+                                @else
+                                    <span class="text-[#CBD5E1]">-</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-6">
+                                @if ($outText)
+                                    {{ $outText }}
+                                @else
+                                    <span class="text-[#CBD5E1]">-</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        {{-- Mode Detail (Opsional): Foto selfie, jarak, status badge, & catatan --}}
+        <div id="attDetailWrap" class="hidden overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
                 <thead>
                     <tr class="border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
@@ -184,6 +247,35 @@
             </table>
         </div>
     </div>
+
+    <script>
+        (function () {
+            const btnSimple = document.getElementById('btnModeSimple');
+            const btnDetail = document.getElementById('btnModeDetail');
+            const simpleWrap = document.getElementById('attSimpleWrap');
+            const detailWrap = document.getElementById('attDetailWrap');
+
+            function setMode(mode) {
+                const isDetail = mode === 'detail';
+                simpleWrap.classList.toggle('hidden', isDetail);
+                detailWrap.classList.toggle('hidden', !isDetail);
+                btnDetail.classList.toggle('bg-[#121316]', isDetail);
+                btnDetail.classList.toggle('text-[#C8FF3E]', isDetail);
+                btnDetail.classList.toggle('text-[#475569]', !isDetail);
+                btnSimple.classList.toggle('bg-[#121316]', !isDetail);
+                btnSimple.classList.toggle('text-[#C8FF3E]', !isDetail);
+                btnSimple.classList.toggle('text-[#475569]', isDetail);
+                localStorage.setItem('gs_att_view_mode', mode);
+            }
+
+            btnSimple.addEventListener('click', () => setMode('simple'));
+            btnDetail.addEventListener('click', () => setMode('detail'));
+
+            if (localStorage.getItem('gs_att_view_mode') === 'detail') {
+                setMode('detail');
+            }
+        })();
+    </script>
 
     <x-ui.photo-modal id="att-photo-modal" default-title="Foto Presensi" />
 @endsection

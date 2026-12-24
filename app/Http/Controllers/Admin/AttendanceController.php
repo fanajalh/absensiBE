@@ -65,7 +65,8 @@ class AttendanceController extends Controller
 
         $records = Attendance::query()
             ->where('student_id', $student->id)
-            ->whereBetween('date', $monthRange)
+            ->whereDate('date', '>=', $monthRange[0])
+            ->whereDate('date', '<=', $monthRange[1])
             ->orderBy('date')
             ->get()
             ->keyBy(fn (Attendance $a) => $a->date?->toDateString());
