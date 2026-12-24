@@ -12,13 +12,37 @@
             </div>
             <div class="flex items-center gap-1 p-1 rounded-full bg-[#005EE0] text-xs font-extrabold">
                 @foreach (['' => 'Semua', 'PENDING' => 'Menunggu', 'APPROVED' => 'Disetujui', 'REVISION' => 'Revisi'] as $key => $label)
-                    <a href="{{ route('mentor.journals.index', array_filter(['status' => $key])) }}"
+                    <a href="{{ route('mentor.journals.index', array_filter(['status' => $key, 'period' => $period, 'search' => $search])) }}"
                        class="px-3.5 py-1.5 rounded-full transition {{ $status === $key ? 'bg-[#C8FF3E] text-[#121316]' : 'text-white hover:bg-[#0A74FF]' }}">
                         {{ $label }}
                     </a>
                 @endforeach
             </div>
         </section>
+
+        <div class="bg-white rounded-[22px] border border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-1.5">
+                @foreach (['' => 'Semua Periode', 'week' => 'Mingguan', 'month' => 'Bulanan'] as $key => $label)
+                    <a href="{{ route('mentor.journals.index', array_filter(['status' => $status, 'period' => $key, 'search' => $search])) }}"
+                       class="px-3 py-1.5 rounded-full text-xs font-extrabold transition {{ $period === $key ? 'bg-[#121316] text-[#C8FF3E]' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]' }}">
+                        {{ $label }}
+                    </a>
+                @endforeach
+            </div>
+            <form method="GET" action="{{ route('mentor.journals.index') }}" class="flex items-center gap-2 flex-1 max-w-md justify-end">
+                @if ($status !== '') <input type="hidden" name="status" value="{{ $status }}"> @endif
+                @if ($period !== '') <input type="hidden" name="period" value="{{ $period }}"> @endif
+                <div class="relative flex-1">
+                    <x-ui.icon name="search" class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input type="search" name="search" value="{{ $search }}" placeholder="Cari siswa, sekolah, atau judul..."
+                           class="w-full pl-9 pr-3 py-2 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#121316] focus:bg-white focus:border-[#0A74FF] outline-none">
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-[#C8FF3E] hover:text-white text-xs font-extrabold cursor-pointer transition">Cari</button>
+                @if ($search !== '' || $period !== '' || $status !== '')
+                    <a href="{{ route('mentor.journals.index') }}" class="px-3 py-2 rounded-full bg-[#F1F5F9] text-[#334155] text-xs font-extrabold">Reset</a>
+                @endif
+            </form>
+        </div>
 
         <div class="space-y-4">
             @forelse ($groupedJournals as $group)

@@ -331,6 +331,62 @@ class AttendanceController extends Controller
         ]);
     }
 
+    public function leaves(Request $request): JsonResponse
+    {
+        $student = $this->resolveApprovedStudent($request, allowCompleted: true);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+
+        $status = strtoupper($request->string('status')->trim()->toString());
+        $period = strtolower($request->string('period')->trim()->toString());
+        $month = $request->string('month')->trim()->toString();
+        $search = $request->string('search')->trim()->toString();
+
+        $query = Attendance::query()
+            ->where('student_id', $student->id)
+            ->whereIn('status', ['IZIN', 'SAKIT'])
+            ->orderByDesc('date')
+            ->orderByDesc('id');
+
+        if (in_array($status, ['IZIN', 'SAKIT'], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($period === 'week') {
+            $query->whereDate('date', '>=', now()->startOfWeek()->toDateString())
+                ->whereDate('date', '<=', now()->endOfWeek()->toDateString());
+        } elseif ($period === 'month') {
+            $query->whereDate('date', '>=', now()->startOfMonth()->toDateString())
+                ->whereDate('date', '<=', now()->endOfMonth()->toDateString());
+        } elseif ($month !== '') {
+            $range = SecurityHelper::parseMonthRange($month);
+            if ($range !== null) {
+                $query->whereDate('date', '>=', $range[0])
+                    ->whereDate('date', '<=', $range[1]);
+            }
+        }
+
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search) {
+                $sub->where('notes', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%")
+                    ->orWhere('date', 'like', "%{$search}%");
+            });
+        }
+
+        $rows = $query->limit(200)->get();
+
+        return response()->json([
+            'summary' => [
+                'total' => $rows->count(),
+                'izin' => $rows->where('status', 'IZIN')->count(),
+                'sakit' => $rows->where('status', 'SAKIT')->count(),
+            ],
+            'data' => $rows->map(fn (Attendance $a) => self::formatAttendance($a))->values(),
+        ]);
+    }
+
     public function leave(Request $request): JsonResponse
     {
         $student = $this->resolveApprovedStudent($request);
@@ -345,7 +401,14 @@ class AttendanceController extends Controller
             'status' => ['required', 'in:IZIN,SAKIT'],
             'notes' => ['required', 'string', 'max:500'],
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
         ]);
+
+        $idemKey = trim((string) ($request->header('X-Idempotency-Key') ?? $validated['idempotency_key'] ?? ''));
+        $idemCacheKey = $idemKey !== '' ? "leave_idem_{$student->id}_{$idemKey}" : null;
+        if ($idemCacheKey && ($cached = Cache::get($idemCacheKey))) {
+            return response()->json($cached, 200);
+        }
 
         $start = Carbon::parse($validated['start_date'] ?? $validated['date'] ?? today())->startOfDay();
         $end = isset($validated['end_date']) ? Carbon::parse($validated['end_date'])->startOfDay() : $start->copy();
@@ -359,51 +422,100 @@ class AttendanceController extends Controller
                 'message' => 'Pengajuan izin/sakit tidak boleh mundur lebih dari 3 hari dari hari ini.',
             ], 422);
         }
-        if ($start->diffInDays($end) > 30) {
-            $end = $start->copy()->addDays(30);
-        }
-
-        // Prevent overwriting days that already have real check-in attendance (e.g. turning TERLAMBAT into IZIN).
-        $alreadyCheckedIn = Attendance::query()
-            ->where('student_id', $student->id)
-            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->whereNotNull('check_in_at')
-            ->exists();
-        if ($alreadyCheckedIn) {
+        if ($start->diffInDays($end) > 14) {
             return response()->json([
-                'message' => 'Tanggal yang dipilih sudah memiliki catatan presensi masuk, tidak bisa ditimpa dengan izin/sakit.',
+                'message' => 'Rentang izin/sakit maksimal 14 hari per pengajuan.',
             ], 422);
         }
 
-        $attachmentPath = $request->hasFile('attachment')
-            ? $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'local')
-            : null;
-
-        $lastAttendance = null;
-        $daysCount = 0;
-        for ($cursor = $start->copy(); $cursor->lte($end); $cursor->addDay()) {
-            $lastAttendance = Attendance::query()->updateOrCreate(
-                [
-                    'student_id' => $student->id,
-                    'date' => $cursor->toDateString(),
-                ],
-                [
-                    'status' => $validated['status'],
-                    'notes' => $validated['notes'],
-                    'attachment' => $attachmentPath,
-                ]
-            );
-            $daysCount++;
+        $lock = Cache::lock('leave_submit_'.$student->id, 10);
+        if (! $lock->get()) {
+            return response()->json([
+                'message' => 'Pengajuan izin/sakit sedang diproses. Jangan klik berulang kali, tunggu sebentar.',
+            ], 429);
         }
 
-        $rangeLabel = $daysCount > 1
-            ? " ({$daysCount} hari: {$start->toDateString()} s/d {$end->toDateString()})"
-            : '';
+        try {
+            if ($idemCacheKey && ($cached = Cache::get($idemCacheKey))) {
+                return response()->json($cached, 200);
+            }
 
-        return response()->json([
-            'message' => 'Pengajuan '.$validated['status'].$rangeLabel.' berhasil disimpan.',
-            'attendance' => $lastAttendance ? self::formatAttendance($lastAttendance) : null,
-        ], 201);
+            $existingRows = Attendance::query()
+                ->where('student_id', $student->id)
+                ->whereDate('date', '>=', $start->toDateString())
+                ->whereDate('date', '<=', $end->toDateString())
+                ->orderBy('date')
+                ->get();
+
+            $checkedInDates = $existingRows->filter(fn (Attendance $a) => $a->check_in_at !== null)
+                ->map(fn (Attendance $a) => $a->date?->format('d/m/Y'))
+                ->filter()
+                ->values();
+            if ($checkedInDates->isNotEmpty()) {
+                return response()->json([
+                    'message' => 'Tanggal '.$checkedInDates->implode(', ').' sudah memiliki catatan presensi masuk, tidak bisa ditimpa izin/sakit.',
+                ], 422);
+            }
+
+            $existingLeaveDates = $existingRows->filter(fn (Attendance $a) => in_array($a->status, ['IZIN', 'SAKIT'], true))
+                ->map(fn (Attendance $a) => $a->date?->format('d/m/Y'))
+                ->filter()
+                ->values();
+            if ($existingLeaveDates->isNotEmpty()) {
+                return response()->json([
+                    'message' => 'Sudah ada pengajuan izin/sakit pada tanggal '.$existingLeaveDates->implode(', ').'. Gunakan tombol Edit agar data tidak tertimpa.',
+                ], 422);
+            }
+
+            $existingByDate = $existingRows->keyBy(fn (Attendance $a) => $a->date?->toDateString());
+
+            $attachmentPath = $request->hasFile('attachment')
+                ? $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'local')
+                : null;
+
+            $lastAttendance = null;
+            $daysCount = 0;
+            for ($cursor = $start->copy(); $cursor->lte($end); $cursor->addDay()) {
+                $dateKey = $cursor->toDateString();
+                $existingRow = $existingByDate->get($dateKey);
+                if ($existingRow) {
+                    // Only safe non-checked-in non-leave rows (e.g. ALPHA) reach here.
+                    $existingRow->update([
+                        'status' => $validated['status'],
+                        'notes' => $validated['notes'],
+                        'attachment' => $attachmentPath ?? $existingRow->attachment,
+                    ]);
+                    $lastAttendance = $existingRow;
+                } else {
+                    $lastAttendance = Attendance::query()->create([
+                        'student_id' => $student->id,
+                        'date' => $dateKey,
+                        'status' => $validated['status'],
+                        'notes' => $validated['notes'],
+                        'attachment' => $attachmentPath,
+                    ]);
+                }
+                $daysCount++;
+            }
+
+            $rangeLabel = $daysCount > 1
+                ? " ({$daysCount} hari: {$start->format('d/m/Y')} s/d {$end->format('d/m/Y')})"
+                : " ({$start->format('d/m/Y')})";
+
+            $responsePayload = [
+                'message' => 'Pengajuan '.$validated['status'].$rangeLabel.' berhasil disimpan.',
+                'days_count' => $daysCount,
+                'attendance' => $lastAttendance ? self::formatAttendance($lastAttendance) : null,
+            ];
+
+            if ($idemCacheKey) {
+                Cache::put($idemCacheKey, $responsePayload, now()->addMinutes(2));
+            }
+
+            return response()->json($responsePayload, 201);
+        } finally {
+            $lock->release();
+        }
     }
 
     public function updateLeave(Request $request, Attendance $attendance): JsonResponse

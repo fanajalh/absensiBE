@@ -27,16 +27,29 @@
 
     <div class="bg-white rounded-[26px] border border-[#E2E8F0] overflow-hidden">
         <div class="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-            <div class="text-sm font-black text-[#121316]">Daftar Pengajuan Izin &amp; Sakit</div>
-            <form method="GET" action="{{ route('admin.leaves.index') }}" class="flex items-center gap-2">
-                @if ($status !== '')
-                    <input type="hidden" name="status" value="{{ $status }}">
-                @endif
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="text-sm font-black text-[#121316] mr-2">Daftar Pengajuan Izin &amp; Sakit</div>
+                @foreach (['' => 'Semua', 'week' => 'Mingguan', 'month' => 'Bulanan'] as $key => $label)
+                    <a href="{{ route('admin.leaves.index', array_filter(['status' => $status, 'period' => $key, 'search' => $search])) }}"
+                       class="px-3 py-1 rounded-full text-[11px] font-extrabold transition {{ $period === $key ? 'bg-[#121316] text-[#C8FF3E]' : 'bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#121316]' }}">
+                        {{ $label }}
+                    </a>
+                @endforeach
+            </div>
+            <form method="GET" action="{{ route('admin.leaves.index') }}" class="flex flex-wrap items-center gap-2">
+                @if ($status !== '') <input type="hidden" name="status" value="{{ $status }}"> @endif
+                @if ($period !== '') <input type="hidden" name="period" value="{{ $period }}"> @endif
+                <div class="relative">
+                    <x-ui.icon name="search" class="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input type="search" name="search" value="{{ $search }}" placeholder="Cari nama siswa / alasan..."
+                           class="pl-8 pr-3 py-2 rounded-full bg-white border border-[#E2E8F0] text-xs font-semibold text-[#121316] w-52 focus:border-[#0A74FF] outline-none">
+                </div>
                 <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
                        class="px-3.5 py-2 rounded-full bg-white border border-[#E2E8F0] text-xs font-bold text-[#121316]">
-                @if ($month !== '')
+                <button type="submit" class="px-3.5 py-2 rounded-full bg-[#121316] text-[#C8FF3E] text-xs font-extrabold cursor-pointer">Cari</button>
+                @if ($month !== '' || $search !== '' || $period !== '')
                     <a href="{{ route('admin.leaves.index', array_filter(['status' => $status])) }}"
-                       class="px-3 py-2 rounded-full bg-[#121316] text-white text-xs font-bold">Reset</a>
+                       class="px-3 py-2 rounded-full bg-[#E2E8F0] text-[#121316] text-xs font-bold">Reset</a>
                 @endif
             </form>
         </div>

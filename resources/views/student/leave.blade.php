@@ -3,6 +3,30 @@
 @section('title', 'Izin & Sakit')
 
 @section('content')
+@php
+    $groupedLeaves = [];
+    $sortedLeaves = $leaves->sortByDesc(fn ($l) => ($l->date?->format('Y-m-d') ?? '').'_'.$l->id)->values();
+    foreach ($sortedLeaves as $row) {
+        $placed = false;
+        if (! empty($groupedLeaves) && $row->date) {
+            $lastIdx = count($groupedLeaves) - 1;
+            $prev = end($groupedLeaves[$lastIdx]);
+            $diffDays = $prev->date ? abs($prev->date->diffInDays($row->date)) : 99;
+            if (
+                $diffDays <= 1 &&
+                $row->status === $prev->status &&
+                trim((string) $row->notes) === trim((string) $prev->notes) &&
+                (string) $row->attachment === (string) $prev->attachment
+            ) {
+                $groupedLeaves[$lastIdx][] = $row;
+                $placed = true;
+            }
+        }
+        if (! $placed) {
+            $groupedLeaves[] = [$row];
+        }
+    }
+@endphp
 <div class="space-y-4">
     <x-student.page-header title="Izin & Sakit">
         <div class="p-[14px] rounded-[24px] bg-[#C8FF3E] text-[#121316] flex items-center gap-3">
@@ -10,9 +34,9 @@
                 <img src="/images/characters/leave.svg" alt="Izin" class="w-full h-full object-contain">
             </div>
             <div class="min-w-0 flex-1">
-                <div class="text-[17px] font-black leading-tight tracking-tight">{{ $leaves->count() }} Pengajuan</div>
+                <div class="text-[17px] font-black leading-tight tracking-tight">{{ count($groupedLeaves) }} Pengajuan</div>
                 <div class="text-[12px] font-semibold text-[#121316] mt-0.5 truncate">
-                    Riwayat izin &amp; sakit tercatat
+                    {{ $leaves->count() }} hari tercatat
                 </div>
             </div>
             <button type="button"
@@ -23,17 +47,68 @@
         </div>
     </x-student.page-header>
 
+    {{-- Search & Filter Bar --}}
+    <div class="px-4 lg:px-0 space-y-2.5">
+        <form method="GET" action="{{ route('student.leave.index') }}" class="flex items-center gap-2">
+            @if ($period !== '')
+                <input type="hidden" name="period" value="{{ $period }}">
+            @endif
+            @if ($status !== '')
+                <input type="hidden" name="status" value="{{ $status }}">
+            @endif
+            <div class="relative flex-1">
+                <x-ui.icon name="search" class="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input type="search" name="search" value="{{ $search }}" placeholder="Cari alasan atau tanggal..."
+                       class="w-full pl-10 pr-4 py-2.5 rounded-full bg-white border border-[#E2E8F0] text-xs font-semibold text-[#121316] focus:border-[#0A74FF] outline-none">
+            </div>
+            <button type="submit" class="px-4 py-2.5 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-[#C8FF3E] hover:text-white text-xs font-extrabold cursor-pointer transition shrink-0">Cari</button>
+            @if ($search !== '' || $period !== '' || $status !== '')
+                <a href="{{ route('student.leave.index') }}" class="px-3.5 py-2.5 rounded-full bg-[#E2E8F0] hover:bg-[#CBD5E1] text-[#121316] text-xs font-extrabold shrink-0">Reset</a>
+            @endif
+        </form>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+            @foreach (['' => 'Semua Periode', 'week' => 'Mingguan', 'month' => 'Bulanan'] as $key => $label)
+                <a href="{{ route('student.leave.index', array_filter(['period' => $key, 'status' => $status, 'search' => $search])) }}"
+                   class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition {{ $period === $key ? 'bg-[#121316] text-[#C8FF3E]' : 'bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#121316]' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+            <span class="w-px h-4 bg-[#CBD5E1] mx-0.5"></span>
+            @foreach (['' => 'Semua Jenis', 'IZIN' => 'Izin', 'SAKIT' => 'Sakit'] as $key => $label)
+                <a href="{{ route('student.leave.index', array_filter(['period' => $period, 'status' => $key, 'search' => $search])) }}"
+                   class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition {{ $status === $key ? 'bg-[#0A74FF] text-white' : 'bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#0A74FF]' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+
     <div class="px-4 lg:px-0 space-y-3">
-        @forelse ($leaves as $item)
+        @forelse ($groupedLeaves as $group)
             @php
+                $item = $group[0]; // newest date
+                $earliest = end($group); // oldest date
+                $dayCount = count($group);
+                $isMultiDay = $dayCount > 1;
                 $isSick = $item->status === 'SAKIT';
+                $dateLabel = $isMultiDay
+                    ? $earliest->date?->translatedFormat('d M Y').' – '.$item->date?->translatedFormat('d M Y')
+                    : $item->date?->translatedFormat('d M Y');
             @endphp
-            <div class="bg-white rounded-[24px] p-4 space-y-2">
+            <div class="bg-white rounded-[24px] p-4 space-y-2.5">
                 <div class="flex items-start justify-between gap-2">
-                    <div>
-                        <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#121316] text-[#C8FF3E] text-[10.5px] font-extrabold gs-tabular">
-                            {{ $item->date?->translatedFormat('d M Y') }}
-                        </span>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#121316] text-[#C8FF3E] text-[10.5px] font-extrabold gs-tabular">
+                                {{ $dateLabel }}
+                            </span>
+                            @if ($isMultiDay)
+                                <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#C8FF3E] text-[#121316] text-[10.5px] font-black gs-tabular">
+                                    {{ $dayCount }} Hari
+                                </span>
+                            @endif
+                        </div>
                         <h3 class="text-[14.5px] font-extrabold text-[#121316] mt-1.5">{{ $item->status }}</h3>
                     </div>
                     <span class="px-3 py-1 rounded-full text-[10px] font-extrabold shrink-0 {{ $isSick ? 'bg-[#E11D48] text-white' : 'bg-[#0A74FF] text-white' }}">
@@ -41,30 +116,34 @@
                     </span>
                 </div>
                 <p class="text-[13px] text-[#334155] leading-relaxed">{{ $item->notes ?: 'Tanpa catatan tambahan.' }}</p>
-                <div class="pt-1 flex flex-wrap items-center gap-2">
+                <div class="pt-2.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        @if (! $isMultiDay)
+                            <button type="button"
+                                    onclick="openEditLeaveSheet({{ $item->id }}, @js($item->status), @js($item->date?->toDateString() ?? today()->toDateString()), @js($item->notes ?? ''))"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-extrabold cursor-pointer transition">
+                                <x-ui.icon name="edit" class="w-3.5 h-3.5" strokeWidth="2.3" />
+                                <span>Edit</span>
+                            </button>
+                        @endif
+                        <form method="POST" action="{{ route('student.leave.destroy', $item) }}" onsubmit="return confirm('Hapus pengajuan izin/sakit tanggal {{ $item->date?->format('d M Y') }}?');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold cursor-pointer transition">
+                                <x-ui.icon name="trash" class="w-3.5 h-3.5" strokeWidth="2.3" />
+                                <span>{{ $isMultiDay ? 'Hapus ('.($item->date?->format('d/m')).')' : 'Hapus' }}</span>
+                            </button>
+                        </form>
+                    </div>
                     @if ($item->attachment_url)
                         <button type="button"
-                                data-photo-url="{{ $item->attachment_url }}" data-photo-title="Lampiran {{ $item->status }}" data-photo-caption="{{ $item->date?->format('d M Y') }}" onclick="window.openGsPhotoModal('student-leave-photo', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-bold cursor-pointer transition">
+                                data-photo-url="{{ $item->attachment_url }}" data-photo-title="Lampiran {{ $item->status }}" data-photo-caption="{{ $dateLabel }}" onclick="window.openGsPhotoModal('student-leave-photo', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-[#C8FF3E] hover:text-white text-xs font-extrabold cursor-pointer transition ml-auto">
                             <x-ui.icon name="image" class="w-3.5 h-3.5" />
                             <span>Lihat Lampiran</span>
                         </button>
                     @endif
-                    <button type="button"
-                            onclick="openEditLeaveSheet({{ $item->id }}, @js($item->status), @js($item->date?->toDateString() ?? today()->toDateString()), @js($item->notes ?? ''))"
-                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#121316] hover:bg-[#23262E] text-white text-xs font-extrabold cursor-pointer transition">
-                        <x-ui.icon name="edit" class="w-3.5 h-3.5" strokeWidth="2.3" />
-                        <span>Edit</span>
-                    </button>
-                    <form method="POST" action="{{ route('student.leave.destroy', $item) }}" onsubmit="return confirm('Hapus pengajuan izin/sakit ini?');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit"
-                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold cursor-pointer transition">
-                            <x-ui.icon name="trash" class="w-3.5 h-3.5" strokeWidth="2.3" />
-                            <span>Hapus</span>
-                        </button>
-                    </form>
                 </div>
             </div>
         @empty
@@ -198,6 +277,19 @@
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') closeLeaveSheet();
     });
+
+    (function () {
+        const lForm = document.getElementById('leaveForm');
+        const lBtn = document.getElementById('leaveSubmitBtn');
+        let lBusy = false;
+        lForm.addEventListener('submit', function (e) {
+            if (lBusy) { e.preventDefault(); return; }
+            lBusy = true;
+            lBtn.disabled = true;
+            lBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            lBtn.textContent = 'Mengirim...';
+        });
+    })();
 </script>
 
 <x-ui.photo-modal id="student-leave-photo" default-title="Lampiran Izin / Sakit" />

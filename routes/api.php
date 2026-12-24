@@ -19,6 +19,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('/attendance/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:20,1');
         Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut'])->middleware('throttle:20,1');
         Route::get('/attendance/history', [AttendanceController::class, 'history']);
+        Route::get('/attendance/leaves', [AttendanceController::class, 'leaves']);
         Route::post('/attendance/leave', [AttendanceController::class, 'leave']);
         Route::post('/attendance/leave/{attendance}', [AttendanceController::class, 'updateLeave']);
         Route::delete('/attendance/leave/{attendance}', [AttendanceController::class, 'destroyLeave']);

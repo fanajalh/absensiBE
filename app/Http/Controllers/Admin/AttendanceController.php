@@ -165,6 +165,8 @@ class AttendanceController extends Controller
     {
         $status = strtoupper($request->string('status')->toString());
         $month = $request->string('month')->toString();
+        $period = strtolower($request->string('period')->trim()->toString());
+        $search = $request->string('search')->trim()->toString();
 
         $query = Attendance::query()
             ->whereIn('status', ['IZIN', 'SAKIT'])
@@ -176,11 +178,26 @@ class AttendanceController extends Controller
             $query->where('status', $status);
         }
 
-        if ($month !== '') {
+        if ($period === 'week') {
+            $query->whereDate('date', '>=', now()->startOfWeek()->toDateString())
+                ->whereDate('date', '<=', now()->endOfWeek()->toDateString());
+        } elseif ($period === 'month') {
+            $query->whereDate('date', '>=', now()->startOfMonth()->toDateString())
+                ->whereDate('date', '<=', now()->endOfMonth()->toDateString());
+        } elseif ($month !== '') {
             $range = SecurityHelper::parseMonthRange($month);
             if ($range !== null) {
-                $query->whereBetween('date', $range);
+                $query->whereDate('date', '>=', $range[0])
+                    ->whereDate('date', '<=', $range[1]);
             }
+        }
+
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search) {
+                $sub->where('notes', 'like', "%{$search}%")
+                    ->orWhereHas('student.user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('student.school', fn ($s) => $s->where('name', 'like', "%{$search}%"));
+            });
         }
 
         $leaves = $query->paginate(20)->withQueryString();
@@ -194,7 +211,7 @@ class AttendanceController extends Controller
         $izinTotal = (int) ($counts['IZIN'] ?? 0);
         $sakitTotal = (int) ($counts['SAKIT'] ?? 0);
 
-        return view('admin.attendances.leaves', compact('leaves', 'status', 'month', 'izinTotal', 'sakitTotal'));
+        return view('admin.attendances.leaves', compact('leaves', 'status', 'month', 'period', 'search', 'izinTotal', 'sakitTotal'));
     }
 
     public function destroyLeave(Attendance $attendance): RedirectResponse
@@ -215,9 +232,13 @@ class AttendanceController extends Controller
     public function journals(Request $request): View
     {
         $status = strtoupper($request->string('status')->toString());
+        $period = strtolower($request->string('period')->trim()->toString());
+        $search = $request->string('search')->trim()->toString();
 
         $allJournals = Journal::query()
             ->with(['student.user', 'student.school', 'student.mentor'])
+            ->when($period === 'week', fn ($q) => $q->whereDate('date', '>=', now()->startOfWeek()->toDateString())->whereDate('date', '<=', now()->endOfWeek()->toDateString()))
+            ->when($period === 'month', fn ($q) => $q->whereDate('date', '>=', now()->startOfMonth()->toDateString())->whereDate('date', '<=', now()->endOfMonth()->toDateString()))
             ->when($status !== '', function ($q) use ($status) {
                 if ($status === 'PENDING') {
                     $q->where(function ($sub) {
@@ -228,6 +249,14 @@ class AttendanceController extends Controller
                 } else {
                     $q->where('status', $status);
                 }
+            })
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('title', 'like', "%{$search}%")
+                        ->orWhere('activity', 'like', "%{$search}%")
+                        ->orWhereHas('student.user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('student.school', fn ($s) => $s->where('name', 'like', "%{$search}%"));
+                });
             })
             ->latest('date')
             ->latest('id')
@@ -249,7 +278,7 @@ class AttendanceController extends Controller
             ->sortByDesc(fn (array $g) => ($g['pending_count'] > 0 ? '1_' : '0_').$g['latest_date'])
             ->values();
 
-        return view('admin.journals.index', compact('groupedJournals', 'status'));
+        return view('admin.journals.index', compact('groupedJournals', 'status', 'period', 'search'));
     }
 
     public function reviewJournal(Request $request, Journal $journal): RedirectResponse

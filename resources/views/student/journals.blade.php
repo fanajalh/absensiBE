@@ -28,6 +28,43 @@
         </div>
     </x-student.page-header>
 
+    {{-- Search & Filter Bar --}}
+    <div class="px-4 lg:px-0 space-y-2.5">
+        <form method="GET" action="{{ route('student.journals') }}" class="flex items-center gap-2">
+            @if ($period !== '')
+                <input type="hidden" name="period" value="{{ $period }}">
+            @endif
+            @if ($status !== '')
+                <input type="hidden" name="status" value="{{ $status }}">
+            @endif
+            <div class="relative flex-1">
+                <x-ui.icon name="search" class="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input type="search" name="search" value="{{ $search }}" placeholder="Cari judul, aktivitas, atau catatan..."
+                       class="w-full pl-10 pr-4 py-2.5 rounded-full bg-white border border-[#E2E8F0] text-xs font-semibold text-[#121316] focus:border-[#0A74FF] outline-none">
+            </div>
+            <button type="submit" class="px-4 py-2.5 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-[#C8FF3E] hover:text-white text-xs font-extrabold cursor-pointer transition shrink-0">Cari</button>
+            @if ($search !== '' || $period !== '' || $status !== '')
+                <a href="{{ route('student.journals') }}" class="px-3.5 py-2.5 rounded-full bg-[#E2E8F0] hover:bg-[#CBD5E1] text-[#121316] text-xs font-extrabold shrink-0">Reset</a>
+            @endif
+        </form>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+            @foreach (['' => 'Semua Periode', 'week' => 'Mingguan', 'month' => 'Bulanan'] as $key => $label)
+                <a href="{{ route('student.journals', array_filter(['period' => $key, 'status' => $status, 'search' => $search])) }}"
+                   class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition {{ $period === $key ? 'bg-[#121316] text-[#C8FF3E]' : 'bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#121316]' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+            <span class="w-px h-4 bg-[#CBD5E1] mx-0.5"></span>
+            @foreach (['' => 'Semua Status', 'PENDING' => 'Menunggu', 'APPROVED' => 'Disetujui', 'REVISION' => 'Revisi'] as $key => $label)
+                <a href="{{ route('student.journals', array_filter(['period' => $period, 'status' => $key, 'search' => $search])) }}"
+                   class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition {{ $status === $key ? 'bg-[#0A74FF] text-white' : 'bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#0A74FF]' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+
     {{-- Journal List (No always-open form cluttering the mobile screen!) --}}
     <div class="px-4 lg:px-0 space-y-3">
         @forelse ($journals as $journal)
@@ -51,13 +88,6 @@
                     </span>
                 </div>
                 <p class="text-[13px] text-[#334155] leading-relaxed">{{ $journal->activity }}</p>
-                @if ($journal->photo_url)
-                    <button type="button"
-                            data-photo-url="{{ $journal->photo_url }}" data-photo-title="{{ $journal->title ?: 'Foto Jurnal' }}" data-photo-caption="{{ $journal->date?->format('d M Y') }}" onclick="window.openGsPhotoModal('student-journal-photo', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A74FF] hover:bg-[#0558CC] text-white text-xs font-bold cursor-pointer transition">
-                        <span>Lihat Foto</span>
-                    </button>
-                @endif
                 @if ($journal->obstacles)
                     <div class="px-3 py-2 rounded-2xl bg-[#D97706] text-[11.5px] text-white font-bold">
                         Kendala: {{ $journal->obstacles }}
@@ -68,23 +98,35 @@
                         Catatan Mentor: {{ $journal->mentor_note }}
                     </div>
                 @endif
-                @if (! $isApproved && $student->status === 'APPROVED')
-                    <div class="pt-1 flex items-center gap-2">
-                        <button type="button"
-                                onclick="openEditJournalSheet({{ $journal->id }}, @js($journal->date?->toDateString() ?? today()->toDateString()), @js($journal->title ?? ''), @js($journal->activity ?? ''), @js($journal->obstacles ?? ''), {{ $isRevision ? 'true' : 'false' }})"
-                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full {{ $isRevision ? 'bg-[#D97706] hover:bg-[#B45309]' : 'bg-[#121316] hover:bg-[#23262E]' }} text-white text-xs font-extrabold cursor-pointer transition">
-                            <x-ui.icon name="edit" class="w-3.5 h-3.5" strokeWidth="2.3" />
-                            <span>{{ $isRevision ? 'Perbaiki & Kirim Ulang' : 'Edit' }}</span>
-                        </button>
-                        <form method="POST" action="{{ route('student.journals.destroy', $journal) }}" onsubmit="return confirm('Hapus jurnal ini?');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit"
-                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold cursor-pointer transition">
-                                <x-ui.icon name="trash" class="w-3.5 h-3.5" strokeWidth="2.3" />
-                                <span>Hapus</span>
+                @if ($journal->photo_url || (! $isApproved && $student->status === 'APPROVED'))
+                    <div class="pt-2.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            @if (! $isApproved && $student->status === 'APPROVED')
+                                <button type="button"
+                                        onclick="openEditJournalSheet({{ $journal->id }}, @js($journal->date?->toDateString() ?? today()->toDateString()), @js($journal->title ?? ''), @js($journal->activity ?? ''), @js($journal->obstacles ?? ''), {{ $isRevision ? 'true' : 'false' }})"
+                                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full {{ $isRevision ? 'bg-[#D97706] hover:bg-[#B45309]' : 'bg-[#0A74FF] hover:bg-[#0558CC]' }} text-white text-xs font-extrabold cursor-pointer transition">
+                                    <x-ui.icon name="edit" class="w-3.5 h-3.5" strokeWidth="2.3" />
+                                    <span>{{ $isRevision ? 'Perbaiki & Kirim Ulang' : 'Edit' }}</span>
+                                </button>
+                                <form method="POST" action="{{ route('student.journals.destroy', $journal) }}" onsubmit="return confirm('Hapus jurnal ini?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold cursor-pointer transition">
+                                        <x-ui.icon name="trash" class="w-3.5 h-3.5" strokeWidth="2.3" />
+                                        <span>Hapus</span>
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                        @if ($journal->photo_url)
+                            <button type="button"
+                                    data-photo-url="{{ $journal->photo_url }}" data-photo-title="{{ $journal->title ?: 'Foto Jurnal' }}" data-photo-caption="{{ $journal->date?->format('d M Y') }}" onclick="window.openGsPhotoModal('student-journal-photo', this.dataset.photoUrl, this.dataset.photoTitle, this.dataset.photoCaption)"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-[#C8FF3E] hover:text-white text-xs font-extrabold cursor-pointer transition ml-auto">
+                                <x-ui.icon name="image" class="w-3.5 h-3.5" />
+                                <span>Lihat Foto</span>
                             </button>
-                        </form>
+                        @endif
                     </div>
                 @endif
             </div>
@@ -207,6 +249,19 @@
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') closeJournalSheet();
     });
+
+    (function () {
+        const jForm = document.getElementById('journalForm');
+        const jBtn = document.getElementById('journalSubmitBtn');
+        let jBusy = false;
+        jForm.addEventListener('submit', function (e) {
+            if (jBusy) { e.preventDefault(); return; }
+            jBusy = true;
+            jBtn.disabled = true;
+            jBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            jBtn.textContent = 'Menyimpan...';
+        });
+    })();
 </script>
 
 <x-ui.photo-modal id="student-journal-photo" default-title="Foto Jurnal Harian" />

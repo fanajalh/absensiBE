@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -323,38 +324,73 @@ class StudentPortalController extends Controller
             return back()->withErrors(['leave' => 'Rentang izin/sakit maksimal 14 hari per pengajuan.']);
         }
 
-        $attachmentPath = $request->hasFile('attachment')
-            ? $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'local')
-            : null;
-
-        $cursor = $start->copy();
-        while ($cursor->lte($end)) {
-            $existing = Attendance::query()
-                ->where('student_id', $student->id)
-                ->whereDate('date', $cursor->toDateString())
-                ->first();
-            if ($existing && $existing->check_in_at) {
-                $cursor->addDay();
-
-                continue;
-            }
-
-            $payload = [
-                'status' => $validated['status'],
-                'notes' => $validated['notes'],
-            ];
-            if ($attachmentPath) {
-                $payload['attachment'] = $attachmentPath;
-            }
-
-            Attendance::query()->updateOrCreate(
-                ['student_id' => $student->id, 'date' => $cursor->toDateString()],
-                $payload
-            );
-            $cursor->addDay();
+        $lock = Cache::lock('leave_submit_'.$student->id, 10);
+        if (! $lock->get()) {
+            return back()->withErrors(['leave' => 'Pengajuan sedang diproses. Jangan klik berulang kali.']);
         }
 
-        return redirect()->route('student.leave.index')->with('success', 'Pengajuan '.$validated['status'].' berhasil dikirim.');
+        try {
+            $existingRows = Attendance::query()
+                ->where('student_id', $student->id)
+                ->whereDate('date', '>=', $start->toDateString())
+                ->whereDate('date', '<=', $end->toDateString())
+                ->orderBy('date')
+                ->get();
+
+            $checkedInDates = $existingRows->filter(fn (Attendance $a) => $a->check_in_at !== null)
+                ->map(fn (Attendance $a) => $a->date?->format('d/m/Y'))
+                ->filter()
+                ->values();
+            if ($checkedInDates->isNotEmpty()) {
+                return back()->withErrors(['leave' => 'Tanggal '.$checkedInDates->implode(', ').' sudah memiliki catatan presensi masuk, tidak bisa ditimpa izin/sakit.']);
+            }
+
+            $existingLeaveDates = $existingRows->filter(fn (Attendance $a) => in_array($a->status, ['IZIN', 'SAKIT'], true))
+                ->map(fn (Attendance $a) => $a->date?->format('d/m/Y'))
+                ->filter()
+                ->values();
+            if ($existingLeaveDates->isNotEmpty()) {
+                return back()->withErrors(['leave' => 'Sudah ada pengajuan izin/sakit pada tanggal '.$existingLeaveDates->implode(', ').'. Gunakan tombol Edit agar data tidak tertimpa.']);
+            }
+
+            $existingByDate = $existingRows->keyBy(fn (Attendance $a) => $a->date?->toDateString());
+
+            $attachmentPath = $request->hasFile('attachment')
+                ? $request->file('attachment')->store('leaves/'.now()->format('Y-m'), 'local')
+                : null;
+
+            $daysCount = 0;
+            $cursor = $start->copy();
+            while ($cursor->lte($end)) {
+                $dateKey = $cursor->toDateString();
+                $existingRow = $existingByDate->get($dateKey);
+                if ($existingRow) {
+                    $existingRow->update([
+                        'status' => $validated['status'],
+                        'notes' => $validated['notes'],
+                        'attachment' => $attachmentPath ?? $existingRow->attachment,
+                    ]);
+                } else {
+                    Attendance::query()->create([
+                        'student_id' => $student->id,
+                        'date' => $dateKey,
+                        'status' => $validated['status'],
+                        'notes' => $validated['notes'],
+                        'attachment' => $attachmentPath,
+                    ]);
+                }
+                $daysCount++;
+                $cursor->addDay();
+            }
+
+            $rangeLabel = $daysCount > 1
+                ? " ({$daysCount} hari: {$start->format('d/m/Y')} s/d {$end->format('d/m/Y')})"
+                : " ({$start->format('d/m/Y')})";
+
+            return redirect()->route('student.leave.index')->with('success', 'Pengajuan '.$validated['status'].$rangeLabel.' berhasil dikirim.');
+        } finally {
+            $lock->release();
+        }
     }
 
     public function updateLeave(Request $request, Attendance $attendance): RedirectResponse
@@ -424,19 +460,49 @@ class StudentPortalController extends Controller
         return view('student.attendances', compact('student', 'attendances'));
     }
 
-    public function journals(): View|RedirectResponse
+    public function journals(Request $request): View|RedirectResponse
     {
         $student = $this->resolveStudent();
         if ($guard = $this->ensureUnlocked($student)) {
             return $guard;
         }
-        $journals = Journal::query()
+        $period = strtolower($request->string('period')->trim()->toString());
+        $status = strtoupper($request->string('status')->trim()->toString());
+        $search = $request->string('search')->trim()->toString();
+
+        $query = Journal::query()
             ->where('student_id', $student->id)
             ->latest('date')
-            ->latest()
-            ->paginate(15);
+            ->latest();
 
-        return view('student.journals', compact('student', 'journals'));
+        if ($period === 'week') {
+            $query->whereDate('date', '>=', now()->startOfWeek()->toDateString())
+                ->whereDate('date', '<=', now()->endOfWeek()->toDateString());
+        } elseif ($period === 'month') {
+            $query->whereDate('date', '>=', now()->startOfMonth()->toDateString())
+                ->whereDate('date', '<=', now()->endOfMonth()->toDateString());
+        }
+
+        if ($status === 'PENDING') {
+            $query->where(fn ($sub) => $sub->whereNull('status')->orWhereIn('status', ['PENDING', 'SUBMITTED']));
+        } elseif ($status === 'APPROVED') {
+            $query->whereIn('status', ['APPROVED', 'REVIEWED']);
+        } elseif ($status === 'REVISION') {
+            $query->where('status', 'REVISION');
+        }
+
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search) {
+                $sub->where('title', 'like', "%{$search}%")
+                    ->orWhere('activity', 'like', "%{$search}%")
+                    ->orWhere('obstacles', 'like', "%{$search}%")
+                    ->orWhere('mentor_note', 'like', "%{$search}%");
+            });
+        }
+
+        $journals = $query->paginate(15)->withQueryString();
+
+        return view('student.journals', compact('student', 'journals', 'period', 'status', 'search'));
     }
 
     public function storeJournal(Request $request): RedirectResponse
@@ -455,22 +521,42 @@ class StudentPortalController extends Controller
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local')
-            : null;
+        $lock = Cache::lock('journal_submit_'.$student->id, 10);
+        if (! $lock->get()) {
+            return back()->withErrors(['journal' => 'Jurnal sedang disimpan. Jangan klik berulang kali.']);
+        }
 
-        Journal::query()->create([
-            'student_id' => $student->id,
-            'date' => $validated['date'],
-            'title' => $validated['title'],
-            'activity' => $validated['activity'],
-            'obstacles' => $validated['obstacles'] ?? null,
-            'progress' => $validated['progress'] ?? null,
-            'photo' => $photoPath,
-            'status' => 'SUBMITTED',
-        ]);
+        try {
+            $recentDup = Journal::query()
+                ->where('student_id', $student->id)
+                ->whereDate('date', $validated['date'])
+                ->where('title', $validated['title'])
+                ->where('activity', $validated['activity'])
+                ->where('created_at', '>=', now()->subSeconds(60))
+                ->exists();
+            if ($recentDup) {
+                return back()->with('success', 'Jurnal harian berhasil disimpan.');
+            }
 
-        return back()->with('success', 'Jurnal harian berhasil disimpan.');
+            $photoPath = $request->hasFile('photo')
+                ? $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local')
+                : null;
+
+            Journal::query()->create([
+                'student_id' => $student->id,
+                'date' => $validated['date'],
+                'title' => $validated['title'],
+                'activity' => $validated['activity'],
+                'obstacles' => $validated['obstacles'] ?? null,
+                'progress' => $validated['progress'] ?? null,
+                'photo' => $photoPath,
+                'status' => 'SUBMITTED',
+            ]);
+
+            return back()->with('success', 'Jurnal harian berhasil disimpan.');
+        } finally {
+            $lock->release();
+        }
     }
 
     public function updateJournal(Request $request, Journal $journal): RedirectResponse
@@ -641,20 +727,46 @@ class StudentPortalController extends Controller
         return back()->with('success', 'Proyek PKL berhasil diunggah.');
     }
 
-    public function leaveIndex(): View|RedirectResponse
+    public function leaveIndex(Request $request): View|RedirectResponse
     {
         $student = $this->resolveStudent();
         if ($guard = $this->ensureUnlocked($student, allowCompleted: false)) {
             return $guard;
         }
-        $leaves = Attendance::query()
+
+        $period = strtolower($request->string('period')->trim()->toString());
+        $status = strtoupper($request->string('status')->trim()->toString());
+        $search = $request->string('search')->trim()->toString();
+
+        $query = Attendance::query()
             ->where('student_id', $student->id)
             ->whereIn('status', ['IZIN', 'SAKIT'])
             ->latest('date')
-            ->latest('id')
-            ->get();
+            ->latest('id');
 
-        return view('student.leave', compact('student', 'leaves'));
+        if (in_array($status, ['IZIN', 'SAKIT'], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($period === 'week') {
+            $query->whereDate('date', '>=', now()->startOfWeek()->toDateString())
+                ->whereDate('date', '<=', now()->endOfWeek()->toDateString());
+        } elseif ($period === 'month') {
+            $query->whereDate('date', '>=', now()->startOfMonth()->toDateString())
+                ->whereDate('date', '<=', now()->endOfMonth()->toDateString());
+        }
+
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search) {
+                $sub->where('notes', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%")
+                    ->orWhere('date', 'like', "%{$search}%");
+            });
+        }
+
+        $leaves = $query->get();
+
+        return view('student.leave', compact('student', 'leaves', 'period', 'status', 'search'));
     }
 
     public function profile(): View

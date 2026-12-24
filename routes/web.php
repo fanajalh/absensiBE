@@ -36,7 +36,7 @@ Route::get('/private-files/{path}', function (string $path) {
     abort_unless(Storage::disk('local')->exists($path), 404);
 
     return Storage::disk('local')->response($path, null, [
-        'Cache-Control' => 'private, no-store, max-age=0',
+        'Cache-Control' => 'private, max-age=86400',
         'X-Content-Type-Options' => 'nosniff',
         'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     ]);

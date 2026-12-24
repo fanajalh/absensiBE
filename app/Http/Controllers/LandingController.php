@@ -55,7 +55,12 @@ class LandingController extends Controller
 
     public function apkVersion(): JsonResponse
     {
-        $release = ApkRelease::query()->orderByDesc('build_number')->orderByDesc('id')->firstOrFail();
+        $release = ApkRelease::query()->orderByDesc('build_number')->orderByDesc('id')->first();
+        if (! $release) {
+            return response()->json([
+                'message' => 'Belum ada rilis APK yang ditemukan di server.',
+            ], 404)->header('Cache-Control', 'no-store');
+        }
 
         return response()->json([
             'app_name' => 'Griyasoft PKL',

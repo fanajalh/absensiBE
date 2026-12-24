@@ -12,6 +12,7 @@ use App\Models\UserNotification;
 use App\Support\SecurityHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -44,11 +45,48 @@ class StudentApiController extends Controller
             return $student;
         }
 
-        $items = Journal::query()
+        $period = strtolower($request->string('period')->trim()->toString());
+        $status = strtoupper($request->string('status')->trim()->toString());
+        $search = $request->string('search')->trim()->toString();
+        $month = $request->string('month')->trim()->toString();
+
+        $query = Journal::query()
             ->where('student_id', $student->id)
             ->orderByDesc('date')
-            ->orderByDesc('id')
-            ->limit(50)
+            ->orderByDesc('id');
+
+        if ($period === 'week') {
+            $query->whereDate('date', '>=', now()->startOfWeek()->toDateString())
+                ->whereDate('date', '<=', now()->endOfWeek()->toDateString());
+        } elseif ($period === 'month') {
+            $query->whereDate('date', '>=', now()->startOfMonth()->toDateString())
+                ->whereDate('date', '<=', now()->endOfMonth()->toDateString());
+        } elseif ($month !== '') {
+            $range = SecurityHelper::parseMonthRange($month);
+            if ($range !== null) {
+                $query->whereDate('date', '>=', $range[0])
+                    ->whereDate('date', '<=', $range[1]);
+            }
+        }
+
+        if ($status === 'PENDING') {
+            $query->where(fn ($sub) => $sub->whereNull('status')->orWhereIn('status', ['PENDING', 'SUBMITTED']));
+        } elseif ($status === 'APPROVED') {
+            $query->whereIn('status', ['APPROVED', 'REVIEWED']);
+        } elseif ($status === 'REVISION') {
+            $query->where('status', 'REVISION');
+        }
+
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search) {
+                $sub->where('title', 'like', "%{$search}%")
+                    ->orWhere('activity', 'like', "%{$search}%")
+                    ->orWhere('obstacles', 'like', "%{$search}%")
+                    ->orWhere('mentor_note', 'like', "%{$search}%");
+            });
+        }
+
+        $items = $query->limit(150)
             ->get(['id', 'date', 'title', 'activity', 'obstacles', 'progress', 'photo', 'status', 'mentor_note'])
             ->map(fn (Journal $j) => [
                 'id' => $j->id,
@@ -79,41 +117,94 @@ class StudentApiController extends Controller
             'obstacles' => ['nullable', 'string', 'max:1000'],
             'progress' => ['nullable', 'string', 'max:1000'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local')
-            : null;
-
-        $title = trim((string) ($validated['title'] ?? ''));
-        if ($title === '') {
-            $title = Str::limit(trim($validated['activity']), 60);
+        $idemKey = trim((string) ($request->header('X-Idempotency-Key') ?? $validated['idempotency_key'] ?? ''));
+        $idemCacheKey = $idemKey !== '' ? "journal_idem_{$student->id}_{$idemKey}" : null;
+        if ($idemCacheKey && ($cached = Cache::get($idemCacheKey))) {
+            return response()->json($cached, 200);
         }
 
-        $journal = Journal::query()->create([
-            'student_id' => $student->id,
-            'date' => $validated['date'] ?? today()->toDateString(),
-            'title' => $title,
-            'activity' => $validated['activity'],
-            'obstacles' => $validated['obstacles'] ?? null,
-            'progress' => $validated['progress'] ?? null,
-            'photo' => $photoPath,
-            'status' => 'SUBMITTED',
-        ]);
+        $lock = Cache::lock('journal_submit_'.$student->id, 10);
+        if (! $lock->get()) {
+            return response()->json([
+                'message' => 'Jurnal sedang disimpan. Jangan klik berulang kali, tunggu sebentar.',
+            ], 429);
+        }
 
-        return response()->json([
-            'message' => 'Jurnal PKL berhasil disimpan.',
-            'data' => [
-                'id' => $journal->id,
-                'date' => $journal->date?->toDateString(),
-                'title' => $journal->title,
-                'activity' => $journal->activity,
-                'obstacles' => $journal->obstacles,
-                'progress' => $journal->progress,
-                'photo_url' => $journal->photo_url,
-                'status' => $journal->status,
-            ],
-        ], 201);
+        try {
+            if ($idemCacheKey && ($cached = Cache::get($idemCacheKey))) {
+                return response()->json($cached, 200);
+            }
+
+            $date = $validated['date'] ?? today()->toDateString();
+            $title = trim((string) ($validated['title'] ?? ''));
+            if ($title === '') {
+                $title = Str::limit(trim($validated['activity']), 60);
+            }
+
+            // Bad-network duplicate guard (same content within 60 seconds).
+            $recentDup = Journal::query()
+                ->where('student_id', $student->id)
+                ->whereDate('date', $date)
+                ->where('title', $title)
+                ->where('activity', $validated['activity'])
+                ->where('created_at', '>=', now()->subSeconds(60))
+                ->first();
+            if ($recentDup) {
+                return response()->json([
+                    'message' => 'Jurnal PKL berhasil disimpan.',
+                    'data' => [
+                        'id' => $recentDup->id,
+                        'date' => $recentDup->date?->toDateString(),
+                        'title' => $recentDup->title,
+                        'activity' => $recentDup->activity,
+                        'obstacles' => $recentDup->obstacles,
+                        'progress' => $recentDup->progress,
+                        'photo_url' => $recentDup->photo_url,
+                        'status' => $recentDup->status,
+                    ],
+                ], 200);
+            }
+
+            $photoPath = $request->hasFile('photo')
+                ? $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local')
+                : null;
+
+            $journal = Journal::query()->create([
+                'student_id' => $student->id,
+                'date' => $date,
+                'title' => $title,
+                'activity' => $validated['activity'],
+                'obstacles' => $validated['obstacles'] ?? null,
+                'progress' => $validated['progress'] ?? null,
+                'photo' => $photoPath,
+                'status' => 'SUBMITTED',
+            ]);
+
+            $payload = [
+                'message' => 'Jurnal PKL berhasil disimpan.',
+                'data' => [
+                    'id' => $journal->id,
+                    'date' => $journal->date?->toDateString(),
+                    'title' => $journal->title,
+                    'activity' => $journal->activity,
+                    'obstacles' => $journal->obstacles,
+                    'progress' => $journal->progress,
+                    'photo_url' => $journal->photo_url,
+                    'status' => $journal->status,
+                ],
+            ];
+
+            if ($idemCacheKey) {
+                Cache::put($idemCacheKey, $payload, now()->addMinutes(2));
+            }
+
+            return response()->json($payload, 201);
+        } finally {
+            $lock->release();
+        }
     }
 
     public function updateJournal(Request $request, Journal $journal): JsonResponse
@@ -138,6 +229,7 @@ class StudentApiController extends Controller
         $photoPath = $journal->photo;
         if ($request->hasFile('photo')) {
             if ($photoPath) {
+                Journal::deletePrivateFile($photoPath);
             }
             $photoPath = $request->file('photo')->store('journals/'.now()->format('Y-m'), 'local');
         }
