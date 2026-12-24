@@ -29,6 +29,45 @@
         </div>
     </x-ui.page-hero>
 
+    {{-- Search & Filter Bar --}}
+    <div class="bg-white rounded-[24px] border border-[#E2E8F0] p-4 space-y-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+            @foreach (['' => 'Semua Status', 'BELUM' => 'Belum Lunas', 'WAITING' => 'Menunggu Verifikasi', 'LUNAS' => 'Lunas'] as $key => $label)
+                <a href="{{ route('admin.payments.index', array_filter(['status' => $key, 'mode' => $mode, 'student_status' => $studentStatus, 'month' => $month, 'search' => $search])) }}"
+                   class="px-3.5 py-1.5 rounded-full text-xs font-extrabold transition {{ $status === $key ? 'bg-[#121316] text-[#C8FF3E]' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+
+        <form method="GET" action="{{ route('admin.payments.index') }}" class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_140px_140px_165px_auto] gap-2.5 items-center">
+            @if ($status !== '') <input type="hidden" name="status" value="{{ $status }}"> @endif
+            <div class="relative">
+                <x-ui.icon name="search" class="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input type="search" name="search" value="{{ $search }}" placeholder="Cari nama siswa, sekolah, atau nama tagihan..."
+                       class="w-full pl-10 pr-4 py-2.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#121316] focus:bg-white focus:border-[#0A74FF] outline-none">
+            </div>
+            <select name="mode" onchange="this.form.submit()" class="px-3.5 py-2.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-bold text-[#121316] outline-none">
+                <option value="">Semua Paket</option>
+                <option value="KOS" @selected($mode === 'KOS')>Boarding (Kos)</option>
+                <option value="PP" @selected($mode === 'PP')>PP (Laju)</option>
+            </select>
+            <select name="student_status" onchange="this.form.submit()" class="px-3.5 py-2.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-bold text-[#121316] outline-none">
+                <option value="">Semua Siswa</option>
+                <option value="APPROVED" @selected($studentStatus === 'APPROVED')>Siswa Aktif</option>
+                <option value="COMPLETED" @selected($studentStatus === 'COMPLETED')>Alumni</option>
+            </select>
+            <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
+                   class="px-3.5 py-2.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-bold text-[#121316] outline-none">
+            <div class="flex items-center gap-2 justify-end">
+                <button type="submit" class="px-4 py-2.5 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-[#C8FF3E] hover:text-white text-xs font-extrabold cursor-pointer transition">Cari</button>
+                @if ($hasFilter)
+                    <a href="{{ route('admin.payments.index') }}" class="px-3.5 py-2.5 rounded-full bg-[#E2E8F0] hover:bg-[#CBD5E1] text-[#121316] text-xs font-extrabold">Reset</a>
+                @endif
+            </div>
+        </form>
+    </div>
+
     <div class="space-y-4">
         @forelse ($students as $student)
             @php
@@ -40,7 +79,7 @@
                 $totalCount = $bills->count();
                 $isAllPaid = $totalCount > 0 && $lunasCount === $totalCount;
             @endphp
-            <details @if($loop->first) open @endif class="group bg-white rounded-[24px] border border-[#E2E8F0] overflow-hidden">
+            <details @if($loop->first || $hasFilter) open @endif class="group bg-white rounded-[24px] border border-[#E2E8F0] overflow-hidden">
                 <summary class="flex flex-wrap items-center justify-between gap-4 px-6 py-4 cursor-pointer list-none select-none bg-[#F8FAFC] hover:bg-[#F1F5F9] border-b border-[#E2E8F0] transition">
                     <div class="flex items-center gap-3.5 min-w-0">
                         <x-ui.avatar :user="$student->user" size="w-10 h-10" rounded="rounded-2xl" />
@@ -214,7 +253,7 @@
             </details>
         @empty
             <div class="bg-white rounded-[24px] border border-[#E2E8F0] py-16 text-center text-sm font-semibold text-[#64748B]">
-                Belum ada siswa aktif maupun tagihan pembayaran.
+                {{ $hasFilter ? 'Tidak ada data pembayaran yang cocok dengan filter atau pencarian.' : 'Belum ada siswa aktif maupun tagihan pembayaran.' }}
             </div>
         @endforelse
     </div>

@@ -60,19 +60,64 @@ class OperationsController extends Controller
         return back()->with('success', 'Data proyek berhasil dihapus.');
     }
 
-    public function payments(): View
+    public function payments(Request $request): View
     {
         StudentPayment::syncAllMonthlyBills();
 
+        $search = $request->string('search')->trim()->toString();
+        $status = strtoupper($request->string('status')->trim()->toString());
+        $mode = strtoupper($request->string('mode')->trim()->toString());
+        $studentStatus = strtoupper($request->string('student_status')->trim()->toString());
+        $month = $request->string('month')->trim()->toString();
+        $hasFilter = $search !== '' || $status !== '' || $mode !== '' || $studentStatus !== '' || $month !== '';
+
+        $billFilter = function ($q) use ($status, $mode, $month) {
+            if ($status === 'BELUM') {
+                $q->whereIn('status', ['BELUM', 'PENDING']);
+            } elseif (in_array($status, ['WAITING', 'LUNAS'], true)) {
+                $q->where('status', $status);
+            }
+
+            if ($mode === 'PP') {
+                $q->where(function ($sub) {
+                    $sub->where('period_type', 'like', '%PP%')
+                        ->orWhere('amount', '<=', 100000);
+                });
+            } elseif ($mode === 'KOS') {
+                $q->where('period_type', 'not like', '%PP%')
+                    ->where('amount', '>', 100000);
+            }
+
+            if ($month !== '') {
+                $range = \App\Support\SecurityHelper::parseMonthRange($month);
+                if ($range !== null) {
+                    $q->whereDate('due_date', '>=', $range[0])
+                        ->whereDate('due_date', '<=', $range[1]);
+                }
+            }
+        };
+
         $students = Student::query()
-            ->where(function ($q) {
-                $q->whereIn('status', ['APPROVED', 'COMPLETED'])
-                    ->orWhereHas('payments');
+            ->where(function ($q) use ($studentStatus) {
+                if (in_array($studentStatus, ['APPROVED', 'COMPLETED'], true)) {
+                    $q->where('status', $studentStatus);
+                } else {
+                    $q->whereIn('status', ['APPROVED', 'COMPLETED'])
+                        ->orWhereHas('payments');
+                }
             })
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhereHas('school', fn ($s) => $s->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('payments', fn ($p) => $p->where('title', 'like', "%{$search}%")->orWhere('notes', 'like', "%{$search}%"));
+                });
+            })
+            ->when($status !== '' || $mode !== '' || $month !== '', fn ($q) => $q->whereHas('payments', $billFilter))
             ->with([
                 'user:id,name,avatar',
                 'school:id,name',
-                'payments' => fn ($q) => $q->orderByRaw('COALESCE(due_date, created_at) asc')->orderBy('id'),
+                'payments' => fn ($q) => $billFilter($q->orderByRaw('COALESCE(due_date, created_at) asc')->orderBy('id')),
             ])
             ->get()
             ->sortBy(fn (Student $s) => ($s->status === 'APPROVED' ? '0_' : '1_').strtolower($s->user?->name ?? ''))
@@ -86,7 +131,17 @@ class OperationsController extends Controller
         $totalLunas = (int) ($sums['LUNAS'] ?? 0);
         $totalBelum = (int) (($sums['BELUM'] ?? 0) + ($sums['PENDING'] ?? 0) + ($sums['WAITING'] ?? 0));
 
-        return view('admin.ops.payments', compact('students', 'totalLunas', 'totalBelum'));
+        return view('admin.ops.payments', compact(
+            'students',
+            'totalLunas',
+            'totalBelum',
+            'search',
+            'status',
+            'mode',
+            'studentStatus',
+            'month',
+            'hasFilter',
+        ));
     }
 
     public function generateMonthlyPayments(): RedirectResponse
