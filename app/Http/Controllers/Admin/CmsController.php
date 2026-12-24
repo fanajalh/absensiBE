@@ -14,33 +14,34 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CmsController extends Controller
 {
     public function apk(): View
     {
-        $apkRelease = ApkRelease::query()->latest('id')->first();
+        $apkReleases = ApkRelease::query()
+            ->orderByDesc('build_number')
+            ->orderByDesc('id')
+            ->get();
+        $apkRelease = $apkReleases->first();
 
-        return view('admin.cms.apk', compact('apkRelease'));
+        return view('admin.cms.apk', compact('apkRelease', 'apkReleases'));
     }
 
     public function updateApk(Request $request): RedirectResponse|\Illuminate\Http\JsonResponse
     {
-        $apkRelease = ApkRelease::query()->latest('id')->first();
         $validated = $request->validate([
             'version' => ['required', 'string', 'max:32', 'regex:/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/'],
-            'build_number' => ['required', 'integer', 'min:1', 'max:4294967295'],
+            'build_number' => ['required', 'integer', 'min:1', 'max:4294967295', Rule::unique('apk_releases', 'build_number')],
             'release_notes' => ['nullable', 'string', 'max:5000'],
             'apk' => ['required', 'file', 'extensions:apk', 'max:512000'],
+        ], [
+            'build_number.unique' => 'Nomor build ini sudah dipakai oleh rilis lain. Gunakan nomor build yang berbeda.',
         ]);
-
-        if ($apkRelease && (int) $validated['build_number'] <= $apkRelease->build_number) {
-            throw ValidationException::withMessages([
-                'build_number' => 'Nomor build harus lebih besar dari rilis saat ini ('.$apkRelease->build_number.').',
-            ]);
-        }
 
         $file = $request->file('apk');
         $filePath = $file->storeAs('apk/releases', Str::uuid().'.apk', 'local');
@@ -55,10 +56,8 @@ class CmsController extends Controller
             throw new \RuntimeException('Checksum APK gagal dihitung.');
         }
 
-        $oldFilePath = $apkRelease?->file_path;
-
         try {
-            $attributes = [
+            ApkRelease::query()->create([
                 'version' => trim($validated['version']),
                 'build_number' => (int) $validated['build_number'],
                 'release_notes' => $validated['release_notes'] ?? null,
@@ -66,23 +65,13 @@ class CmsController extends Controller
                 'file_size' => (int) $file->getSize(),
                 'sha256' => $sha256,
                 'released_at' => now(),
-            ];
-
-            if ($apkRelease) {
-                $apkRelease->update($attributes);
-            } else {
-                ApkRelease::query()->create($attributes);
-            }
+            ]);
         } catch (\Throwable $exception) {
             Storage::disk('local')->delete($filePath);
             throw $exception;
         }
 
-        if ($oldFilePath && $oldFilePath !== $filePath) {
-            Storage::disk('local')->delete($oldFilePath);
-        }
-
-        $message = 'APK berhasil diterbitkan di website.';
+        $message = 'Rilis APK baru berhasil diterbitkan.';
         if ($request->expectsJson()) {
             $request->session()->flash('success', $message);
 
@@ -93,6 +82,56 @@ class CmsController extends Controller
         }
 
         return redirect()->route('admin.apk.index')->with('success', $message);
+    }
+
+    public function updateApkMeta(Request $request, ApkRelease $apkRelease): RedirectResponse
+    {
+        $validated = $request->validate([
+            'version' => ['required', 'string', 'max:32', 'regex:/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/'],
+            'build_number' => [
+                'required',
+                'integer',
+                'min:1',
+                'max:4294967295',
+                Rule::unique('apk_releases', 'build_number')->ignore($apkRelease->id),
+            ],
+            'release_notes' => ['nullable', 'string', 'max:5000'],
+        ], [
+            'build_number.unique' => 'Nomor build ini sudah dipakai oleh rilis lain.',
+        ]);
+
+        $apkRelease->update([
+            'version' => trim($validated['version']),
+            'build_number' => (int) $validated['build_number'],
+            'release_notes' => $validated['release_notes'] ?? null,
+        ]);
+
+        return redirect()->route('admin.apk.index')->with('success', 'Info rilis APK v'.$apkRelease->version.' ('.$apkRelease->build_number.') berhasil diperbarui.');
+    }
+
+    public function destroyApk(ApkRelease $apkRelease): RedirectResponse
+    {
+        $label = 'v'.$apkRelease->version.' ('.$apkRelease->build_number.')';
+        $filePath = $apkRelease->file_path;
+        $apkRelease->delete();
+
+        if ($filePath && Storage::disk('local')->exists($filePath)) {
+            Storage::disk('local')->delete($filePath);
+        }
+
+        return redirect()->route('admin.apk.index')->with('success', 'Rilis APK '.$label.' berhasil dihapus.');
+    }
+
+    public function downloadApkRelease(ApkRelease $apkRelease): StreamedResponse
+    {
+        abort_unless(Storage::disk('local')->exists($apkRelease->file_path), 404);
+        $filename = 'griyasoft-pkl-v'.$apkRelease->version.'-b'.$apkRelease->build_number.'.apk';
+
+        return Storage::disk('local')->download($apkRelease->file_path, $filename, [
+            'Content-Type' => 'application/vnd.android.package-archive',
+            'Cache-Control' => 'private, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function isValidUploadId(string $uploadId): bool
@@ -164,15 +203,16 @@ class CmsController extends Controller
 
     public function completeApkUpload(Request $request): \Illuminate\Http\JsonResponse
     {
-        $apkRelease = ApkRelease::query()->latest('id')->first();
         $validated = $request->validate([
             'upload_id' => ['required', 'string'],
             'total_chunks' => ['required', 'integer', 'min:1', 'max:600'],
             'file_name' => ['required', 'string', 'max:255'],
             'file_size' => ['required', 'integer', 'min:1', 'max:524288000'],
             'version' => ['required', 'string', 'max:32', 'regex:/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/'],
-            'build_number' => ['required', 'integer', 'min:1', 'max:4294967295'],
+            'build_number' => ['required', 'integer', 'min:1', 'max:4294967295', Rule::unique('apk_releases', 'build_number')],
             'release_notes' => ['nullable', 'string', 'max:5000'],
+        ], [
+            'build_number.unique' => 'Nomor build ini sudah dipakai oleh rilis lain. Gunakan nomor build yang berbeda.',
         ]);
 
         if (! $this->isValidUploadId($validated['upload_id'])) {
@@ -181,15 +221,6 @@ class CmsController extends Controller
 
         if (! str_ends_with(strtolower($validated['file_name']), '.apk')) {
             return response()->json(['message' => 'File harus berekstensi .apk.'], 422);
-        }
-
-        if ($apkRelease && (int) $validated['build_number'] <= $apkRelease->build_number) {
-            return response()->json([
-                'message' => 'Nomor build harus lebih besar dari rilis saat ini ('.$apkRelease->build_number.').',
-                'errors' => [
-                    'build_number' => ['Nomor build harus lebih besar dari rilis saat ini ('.$apkRelease->build_number.').'],
-                ],
-            ], 422);
         }
 
         $disk = Storage::disk('local');
@@ -249,10 +280,8 @@ class CmsController extends Controller
             return response()->json(['message' => 'Checksum APK gagal dihitung.'], 500);
         }
 
-        $oldFilePath = $apkRelease?->file_path;
-
         try {
-            $attributes = [
+            ApkRelease::query()->create([
                 'version' => trim($validated['version']),
                 'build_number' => (int) $validated['build_number'],
                 'release_notes' => $validated['release_notes'] ?? null,
@@ -260,24 +289,15 @@ class CmsController extends Controller
                 'file_size' => $actualSize,
                 'sha256' => $sha256,
                 'released_at' => now(),
-            ];
-
-            if ($apkRelease) {
-                $apkRelease->update($attributes);
-            } else {
-                ApkRelease::query()->create($attributes);
-            }
+            ]);
         } catch (\Throwable $exception) {
             $disk->delete($targetRelPath);
             throw $exception;
         }
 
-        if ($oldFilePath && $oldFilePath !== $targetRelPath) {
-            $disk->delete($oldFilePath);
-        }
         $disk->deleteDirectory($dir);
 
-        $message = 'APK berhasil diterbitkan di website.';
+        $message = 'Rilis APK baru berhasil diterbitkan di website.';
         $request->session()->flash('success', $message);
 
         return response()->json([

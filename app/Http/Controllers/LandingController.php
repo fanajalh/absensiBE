@@ -22,7 +22,7 @@ class LandingController extends Controller
 {
     private function getApkData(): array
     {
-        $release = ApkRelease::query()->latest('id')->first();
+        $release = ApkRelease::query()->orderByDesc('build_number')->orderByDesc('id')->first();
         if (! $release) {
             return [null, null];
         }
@@ -43,7 +43,7 @@ class LandingController extends Controller
 
     public function downloadApk(): StreamedResponse
     {
-        $release = ApkRelease::query()->latest('id')->firstOrFail();
+        $release = ApkRelease::query()->orderByDesc('build_number')->orderByDesc('id')->firstOrFail();
         abort_unless(Storage::disk('local')->exists($release->file_path), 404);
 
         return Storage::disk('local')->download($release->file_path, 'griyasoft-pkl.apk', [
@@ -55,7 +55,7 @@ class LandingController extends Controller
 
     public function apkVersion(): JsonResponse
     {
-        $release = ApkRelease::query()->latest('id')->firstOrFail();
+        $release = ApkRelease::query()->orderByDesc('build_number')->orderByDesc('id')->firstOrFail();
 
         return response()->json([
             'app_name' => 'Griyasoft PKL',

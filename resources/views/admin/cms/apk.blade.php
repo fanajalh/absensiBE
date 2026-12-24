@@ -12,8 +12,8 @@
 
         <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
             <section class="bg-white rounded-[26px] border border-[#E2E8F0] p-5 sm:p-6">
-                <h3 class="text-base font-extrabold text-[#121316]">Terbitkan APK</h3>
-                <p class="mt-1 text-xs text-[#64748B]">Pilih file APK dari perangkat, lalu isi versi dan nomor build yang sesuai dengan hasil workflow.</p>
+                <h3 class="text-base font-extrabold text-[#121316]">Terbitkan APK Baru</h3>
+                <p class="mt-1 text-xs text-[#64748B]">Pilih file APK dari perangkat, lalu isi versi dan nomor build baru. Riwayat rilis lama tetap tersimpan di bawah.</p>
 
                 <form id="apkUploadForm" method="POST" action="{{ route('admin.apk.update') }}" enctype="multipart/form-data" class="mt-5 space-y-4">
                     @csrf
@@ -22,20 +22,20 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="apkVersion" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Versi *</label>
-                            <input id="apkVersion" type="text" name="version" value="{{ old('version', $apkRelease?->version) }}" required maxlength="32" placeholder="Contoh: 1.2.0"
+                            <input id="apkVersion" type="text" name="version" value="{{ old('version', $apkRelease?->version) }}" required maxlength="32" placeholder="Contoh: 1.2.2"
                                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none font-medium">
                         </div>
                         <div>
                             <label for="apkBuild" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Nomor Build *</label>
-                            <input id="apkBuild" type="number" name="build_number" value="{{ old('build_number', $apkRelease?->build_number) }}" required min="1" max="4294967295"
+                            <input id="apkBuild" type="number" name="build_number" value="{{ old('build_number', $apkRelease ? $apkRelease->build_number + 1 : 1) }}" required min="1" max="4294967295"
                                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none font-medium gs-tabular">
                         </div>
                     </div>
 
                     <div>
                         <label for="apkNotes" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Catatan Rilis</label>
-                        <textarea id="apkNotes" name="release_notes" rows="4" maxlength="5000" placeholder="Ringkasan perubahan di versi ini"
-                                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none">{{ old('release_notes', $apkRelease?->release_notes) }}</textarea>
+                        <textarea id="apkNotes" name="release_notes" rows="4" maxlength="5000" placeholder="Ringkasan perubahan di versi ini (akan tampil di popup update aplikasi)"
+                                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none">{{ old('release_notes') }}</textarea>
                     </div>
 
                     <div>
@@ -538,15 +538,48 @@
                     <div class="mt-5 space-y-3 text-xs">
                         <div class="flex justify-between gap-3"><span class="text-[#94A3B8]">Versi</span><strong>v{{ $apkRelease->version }} ({{ $apkRelease->build_number }})</strong></div>
                         <div class="flex justify-between gap-3"><span class="text-[#94A3B8]">Ukuran</span><strong>{{ number_format($apkRelease->file_size / 1048576, 1, ',', '.') }} MB</strong></div>
-                        <div class="flex justify-between gap-3"><span class="text-[#94A3B8]">Diterbitkan</span><strong>{{ $apkRelease->released_at?->translatedFormat('d M Y, H:i') ?? '—' }}</strong></div>
+                        <div class="flex justify-between gap-3"><span class="text-[#94A3B8]">Diterbitkan</span><strong>{{ $apkRelease->released_at?->translatedFormat('d M Y, H:i') ?? '-' }}</strong></div>
+                        @if ($apkRelease->release_notes)
+                            <div class="pt-2 border-t border-[#2D313B]">
+                                <div class="text-[#94A3B8] mb-1">Catatan Rilis</div>
+                                <p class="text-[11.5px] leading-relaxed text-[#E2E8F0] whitespace-pre-line">{{ $apkRelease->release_notes }}</p>
+                            </div>
+                        @endif
                         <div class="pt-2 border-t border-[#2D313B]">
                             <div class="text-[#94A3B8] mb-1">SHA-256</div>
                             <code class="block break-all text-[10px] leading-relaxed text-[#E2E8F0]">{{ $apkRelease->sha256 }}</code>
                         </div>
-                        <a href="{{ route('apk.download') }}" class="inline-flex items-center gap-2 mt-1 px-4 py-2 rounded-full bg-[#C8FF3E] text-[#121316] font-extrabold" download>
-                            <x-ui.icon name="download" class="w-3.5 h-3.5" />
-                            Unduh yang diterbitkan
-                        </a>
+                        <div class="pt-2 border-t border-[#2D313B]">
+                            <div class="text-[#94A3B8] mb-1">Endpoint Cek Update Aplikasi</div>
+                            <a href="{{ route('apk.version') }}" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#C8FF3E] hover:underline break-all">
+                                <x-ui.icon name="globe" class="w-3.5 h-3.5" />
+                                {{ route('apk.version') }}
+                            </a>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-2">
+                            <a href="{{ route('apk.download') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#C8FF3E] text-[#121316] font-extrabold" download>
+                                <x-ui.icon name="download" class="w-3.5 h-3.5" />
+                                Unduh
+                            </a>
+                            <button type="button"
+                                    data-apk-edit
+                                    data-id="{{ $apkRelease->id }}"
+                                    data-version="{{ $apkRelease->version }}"
+                                    data-build="{{ $apkRelease->build_number }}"
+                                    data-notes="{{ $apkRelease->release_notes ?? '' }}"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#23262E] hover:bg-[#0A74FF] text-white font-extrabold transition cursor-pointer">
+                                <x-ui.icon name="edit" class="w-3.5 h-3.5" />
+                                Edit
+                            </button>
+                            <button type="button"
+                                    data-apk-delete
+                                    data-id="{{ $apkRelease->id }}"
+                                    data-label="v{{ $apkRelease->version }} ({{ $apkRelease->build_number }})"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white font-extrabold transition cursor-pointer">
+                                <x-ui.icon name="trash" class="w-3.5 h-3.5" />
+                                Hapus
+                            </button>
+                        </div>
                     </div>
                 @else
                     <p class="mt-5 rounded-2xl border border-[#2D313B] px-4 py-3 text-xs leading-relaxed text-[#CBD5E1]">
@@ -555,5 +588,217 @@
                 @endif
             </aside>
         </div>
+
+        {{-- Riwayat Rilis APK (CRUD Table) --}}
+        <section class="bg-white rounded-[26px] border border-[#E2E8F0] overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-extrabold text-[#121316]">Riwayat Rilis APK</h3>
+                    <p class="text-[11.5px] text-[#64748B] mt-0.5">Rilis dengan nomor build tertinggi otomatis dipakai website dan endpoint cek update aplikasi mobile.</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-[#EAF2FF] text-[#0A74FF] text-[11px] font-extrabold gs-tabular">
+                    {{ $apkReleases->count() }} Rilis
+                </span>
+            </div>
+
+            @if ($apkReleases->isEmpty())
+                <div class="px-6 py-10 text-center text-xs text-[#64748B]">
+                    Belum ada riwayat rilis APK. Silakan terbitkan APK pertama di form atas.
+                </div>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                                <th class="px-5 py-3">Versi</th>
+                                <th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3">Ukuran</th>
+                                <th class="px-4 py-3">Catatan Rilis</th>
+                                <th class="px-4 py-3">Diterbitkan</th>
+                                <th class="px-5 py-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#F1F5F9] text-xs">
+                            @foreach ($apkReleases as $item)
+                                @php $isActive = $apkRelease && $apkRelease->id === $item->id; @endphp
+                                <tr class="hover:bg-[#F8FAFC]/80 transition">
+                                    <td class="px-5 py-3.5 align-top whitespace-nowrap">
+                                        <div class="font-extrabold text-[#121316] gs-tabular">v{{ $item->version }}</div>
+                                        <div class="text-[11px] text-[#64748B] gs-tabular">Build #{{ $item->build_number }}</div>
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top whitespace-nowrap">
+                                        @if ($isActive)
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#C8FF3E] text-[#121316] text-[10px] font-black uppercase">
+                                                <x-ui.icon name="check" class="w-3 h-3" strokeWidth="2.8" />
+                                                Aktif
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#64748B] text-[10px] font-extrabold uppercase">
+                                                Arsip
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top whitespace-nowrap font-bold text-[#334155] gs-tabular">
+                                        {{ number_format($item->file_size / 1048576, 1, ',', '.') }} MB
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top max-w-xs">
+                                        <p class="text-[#334155] leading-relaxed line-clamp-2 whitespace-pre-line">{{ $item->release_notes ?: '-' }}</p>
+                                        <code class="block mt-1 text-[10px] text-[#94A3B8] font-mono">{{ substr($item->sha256, 0, 16) }}...</code>
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top whitespace-nowrap text-[#64748B] gs-tabular">
+                                        {{ $item->released_at?->translatedFormat('d M Y, H:i') ?? '-' }}
+                                    </td>
+                                    <td class="px-5 py-3.5 align-top whitespace-nowrap text-right">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <a href="{{ route('admin.apk.download-release', $item) }}"
+                                               class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#EAF2FF] hover:bg-[#0A74FF] text-[#0A74FF] hover:text-white text-[11px] font-extrabold transition"
+                                               title="Unduh APK">
+                                                <x-ui.icon name="download" class="w-3.5 h-3.5" />
+                                                Unduh
+                                            </a>
+                                            <button type="button"
+                                                    data-apk-edit
+                                                    data-id="{{ $item->id }}"
+                                                    data-version="{{ $item->version }}"
+                                                    data-build="{{ $item->build_number }}"
+                                                    data-notes="{{ $item->release_notes ?? '' }}"
+                                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-white text-[11px] font-extrabold transition cursor-pointer"
+                                                    title="Edit Info Rilis">
+                                                <x-ui.icon name="edit" class="w-3.5 h-3.5" />
+                                                Edit
+                                            </button>
+                                            <button type="button"
+                                                    data-apk-delete
+                                                    data-id="{{ $item->id }}"
+                                                    data-label="v{{ $item->version }} ({{ $item->build_number }})"
+                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white transition cursor-pointer"
+                                                    title="Hapus Rilis">
+                                                <x-ui.icon name="trash" class="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
     </div>
+
+    {{-- Modal Edit Info Rilis APK --}}
+    <div id="apkEditModal" class="hidden fixed inset-0 z-[9999] items-center justify-center bg-[#121316]/60 backdrop-blur-[2px] p-4">
+        <div class="w-full max-w-lg bg-white rounded-[26px] border border-[#E2E8F0] overflow-hidden shadow-2xl">
+            <div class="px-6 py-4 bg-[#121316] text-white flex items-center justify-between">
+                <div>
+                    <h4 class="text-sm font-extrabold">Edit Info Rilis APK</h4>
+                    <p class="text-[11px] text-[#94A3B8] mt-0.5">Perbarui versi, build, atau catatan rilis tanpa upload ulang file APK.</p>
+                </div>
+                <button type="button" data-close-apk-edit class="w-8 h-8 rounded-full bg-[#23262E] hover:bg-[#E11D48] text-white text-sm font-black cursor-pointer transition">×</button>
+            </div>
+            <form id="apkEditForm" method="POST" action="" class="p-6 space-y-4">
+                @csrf
+                @method('PUT')
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="editApkVersion" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Versi *</label>
+                        <input id="editApkVersion" type="text" name="version" required maxlength="32"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none font-medium text-sm">
+                    </div>
+                    <div>
+                        <label for="editApkBuild" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Nomor Build *</label>
+                        <input id="editApkBuild" type="number" name="build_number" required min="1" max="4294967295"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none font-medium text-sm gs-tabular">
+                    </div>
+                </div>
+                <div>
+                    <label for="editApkNotes" class="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">Catatan Rilis</label>
+                    <textarea id="editApkNotes" name="release_notes" rows="4" maxlength="5000" placeholder="Ringkasan perubahan di versi ini"
+                              class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] focus:bg-white focus:border-[#0A74FF] outline-none text-sm"></textarea>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+                    <button type="button" data-close-apk-edit class="px-4 py-2 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-extrabold cursor-pointer transition">Batal</button>
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#121316] hover:bg-[#0A74FF] text-[#C8FF3E] hover:text-white text-xs font-extrabold cursor-pointer transition">
+                        <x-ui.icon name="check" class="w-3.5 h-3.5" strokeWidth="2.6" />
+                        Simpan Perubahan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Modal Konfirmasi Hapus Rilis APK --}}
+    <div id="apkDeleteModal" class="hidden fixed inset-0 z-[9999] items-center justify-center bg-[#121316]/60 backdrop-blur-[2px] p-4">
+        <div class="w-full max-w-md bg-white rounded-[26px] border border-[#E2E8F0] overflow-hidden shadow-2xl">
+            <div class="p-6 text-center space-y-3">
+                <div class="w-12 h-12 rounded-full bg-[#FFE4E6] text-[#E11D48] flex items-center justify-center mx-auto">
+                    <x-ui.icon name="trash" class="w-6 h-6" />
+                </div>
+                <h4 class="text-base font-extrabold text-[#121316]">Hapus Rilis APK?</h4>
+                <p class="text-xs text-[#64748B] leading-relaxed">
+                    Rilis <strong id="apkDeleteLabel" class="text-[#121316]"></strong> beserta file APK-nya di server akan dihapus permanen.
+                </p>
+            </div>
+            <form id="apkDeleteForm" method="POST" action="" class="px-6 pb-6 flex items-center justify-center gap-2.5">
+                @csrf
+                @method('DELETE')
+                <button type="button" data-close-apk-delete class="flex-1 px-4 py-2.5 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-extrabold cursor-pointer transition">Batal</button>
+                <button type="submit" class="flex-1 px-4 py-2.5 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold cursor-pointer transition">Ya, Hapus</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const updateUrlTpl = @js(route('admin.apk.meta-update', ['apkRelease' => '__ID__']));
+            const deleteUrlTpl = @js(route('admin.apk.destroy', ['apkRelease' => '__ID__']));
+
+            const editModal = document.getElementById('apkEditModal');
+            const editForm = document.getElementById('apkEditForm');
+            const editVersion = document.getElementById('editApkVersion');
+            const editBuild = document.getElementById('editApkBuild');
+            const editNotes = document.getElementById('editApkNotes');
+
+            const deleteModal = document.getElementById('apkDeleteModal');
+            const deleteForm = document.getElementById('apkDeleteForm');
+            const deleteLabel = document.getElementById('apkDeleteLabel');
+
+            function showModal(el) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            }
+            function hideModal(el) {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+
+            document.querySelectorAll('[data-apk-edit]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    editForm.action = updateUrlTpl.replace('__ID__', btn.dataset.id);
+                    editVersion.value = btn.dataset.version || '';
+                    editBuild.value = btn.dataset.build || '';
+                    editNotes.value = btn.dataset.notes || '';
+                    showModal(editModal);
+                });
+            });
+
+            document.querySelectorAll('[data-close-apk-edit]').forEach((btn) => {
+                btn.addEventListener('click', () => hideModal(editModal));
+            });
+            editModal.addEventListener('click', (e) => { if (e.target === editModal) hideModal(editModal); });
+
+            document.querySelectorAll('[data-apk-delete]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    deleteForm.action = deleteUrlTpl.replace('__ID__', btn.dataset.id);
+                    deleteLabel.textContent = btn.dataset.label || 'ini';
+                    showModal(deleteModal);
+                });
+            });
+
+            document.querySelectorAll('[data-close-apk-delete]').forEach((btn) => {
+                btn.addEventListener('click', () => hideModal(deleteModal));
+            });
+            deleteModal.addEventListener('click', (e) => { if (e.target === deleteModal) hideModal(deleteModal); });
+        })();
+    </script>
 @endsection
