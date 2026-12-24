@@ -24,7 +24,6 @@ class AttendanceController extends Controller
         $studentId = $request->integer('student_id') ?: null;
 
         $query = $this->filteredQuery($date, $month, $status, $studentId);
-        $attendances = $query->paginate(20)->withQueryString();
         $students = Student::query()
             ->select(['id', 'user_id'])
             ->with('user:id,name')
@@ -42,6 +41,24 @@ class AttendanceController extends Controller
             'terlambat' => (int) ($statusCounts['TERLAMBAT'] ?? 0),
             'izin_sakit' => (int) (($statusCounts['IZIN'] ?? 0) + ($statusCounts['SAKIT'] ?? 0)),
         ];
+
+        // Show 1 row per student displaying only their latest attendance record matching the filter.
+        $latestIds = (clone $query)
+            ->reorder()
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->get(['id', 'student_id'])
+            ->unique('student_id')
+            ->pluck('id')
+            ->values();
+
+        $attendances = Attendance::query()
+            ->with(['student.user', 'student.school'])
+            ->whereIn('id', $latestIds)
+            ->orderByDesc('date')
+            ->orderByDesc('check_in_at')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('admin.attendances.index', compact('attendances', 'students', 'date', 'month', 'status', 'studentId', 'summary'));
     }

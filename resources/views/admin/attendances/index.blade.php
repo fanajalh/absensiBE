@@ -59,20 +59,32 @@
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    <th class="py-4 px-5">Tanggal</th>
-                    <th class="py-4 px-4">Siswa</th>
-                    <th class="py-4 px-4 text-center">Status</th>
+                    <th class="py-4 px-5">Siswa</th>
+                    <th class="py-4 px-4">Terakhir Absen</th>
+                    <th class="py-4 px-4 text-center">Status Terbaru</th>
                     <th class="py-4 px-4">Catatan</th>
                     <th class="py-4 px-5 text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-sm">
                 @forelse ($attendances as $row)
-                    <tr>
-                        <td class="py-4 px-5 font-semibold text-slate-700 whitespace-nowrap">{{ $row->date?->format('d/m/Y') }}</td>
-                        <td class="py-4 px-4">
-                            <div class="font-bold text-slate-900">{{ $row->student?->user?->name }}</div>
-                            <div class="text-xs text-slate-400">{{ $row->student?->school?->name ?? '-' }}</div>
+                    <tr class="hover:bg-[#F8FAFC] transition">
+                        <td class="py-4 px-5">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <x-ui.avatar :user="$row->student?->user" size="w-9 h-9" rounded="rounded-full" />
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-900 truncate">{{ $row->student?->user?->name }}</div>
+                                    <div class="text-xs text-slate-400 truncate">{{ $row->student?->school?->name ?? '-' }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-4 px-4 whitespace-nowrap">
+                            <div class="font-bold text-slate-800 gs-tabular">{{ $row->date?->format('d/m/Y') }}</div>
+                            @if ($row->check_in_at || $row->check_out_at)
+                                <div class="text-[11px] font-semibold text-slate-400 gs-tabular">
+                                    {{ $row->check_in_at?->format('H:i') ?? '--:--' }} – {{ $row->check_out_at?->format('H:i') ?? '--:--' }} WIB
+                                </div>
+                            @endif
                         </td>
                         <td class="py-4 px-4 text-center">
                             @php
