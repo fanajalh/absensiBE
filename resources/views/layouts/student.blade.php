@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Griyasoft PKL">
     <link rel="manifest" href="/manifest.webmanifest">
-    <title>@yield('title', 'Home') — Griyasoft PKL</title>
+    <title>@yield('title', 'Home') | Griyasoft PKL</title>
     <x-ui.head />
     <script defer src="{{ asset('navigation.js') }}" data-shell="student"></script>
     <style>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0A74FF">
     <link rel="manifest" href="/manifest.webmanifest">
-    <title>Daftar PKL — Griyasoft</title>
+    <title>Daftar PKL | Griyasoft</title>
     <x-ui.head />
     <style>
         body { background-color: #F3F6FB; color: #121316; }

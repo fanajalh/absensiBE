@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Dashboard') — Griyasoft System</title>
+    <title>@yield('title', 'Dashboard') | Griyasoft System</title>
     <x-ui.head />
     <script defer src="{{ asset('navigation.js') }}" data-shell="admin"></script>
     <style>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $product->name }} — Produk Griyasoft</title>
+    <title>{{ $product->name }} | Produk Griyasoft</title>
     <x-ui.head />
     <style>body { background-color: #F3F6FB; }</style>
 </head>
