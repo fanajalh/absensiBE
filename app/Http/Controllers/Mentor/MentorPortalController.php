@@ -105,7 +105,7 @@ class MentorPortalController extends Controller
         $mentor = $this->resolveMentor();
         $search = $request->string('search')->trim()->toString();
 
-        $students = Student::query()
+        $allStudents = Student::query()
             ->where('mentor_id', $mentor->id)
             ->with(['user', 'school', 'major', 'todayAttendance'])
             ->when($search !== '', function ($q) use ($search) {
@@ -115,10 +115,12 @@ class MentorPortalController extends Controller
                 });
             })
             ->latest()
-            ->paginate(15)
-            ->withQueryString();
+            ->get();
 
-        return view('mentor.students.index', compact('mentor', 'students', 'search'));
+        $activeStudents = $allStudents->where('status', '!=', 'COMPLETED')->values();
+        $completedStudents = $allStudents->where('status', 'COMPLETED')->values();
+
+        return view('mentor.students.index', compact('mentor', 'activeStudents', 'completedStudents', 'search'));
     }
 
     public function attendances(Request $request): View
